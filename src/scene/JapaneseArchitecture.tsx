@@ -554,6 +554,10 @@ function SummitGrandShrine({
       </mesh>
       <VerandaRailings width={8.2} depth={5.4} y={0.96} gapWidth={2.7} />
       <EntranceSteps position={[0, 0, 3.0]} width={2.6} height={0.9} depth={1.25} />
+      {/* Rear shrine steps facing Mountain Training Grounds pass */}
+      <group position={[0, 0, -3.0]} rotation={[0, Math.PI, 0]}>
+        <EntranceSteps position={[0, 0, 0]} width={2.4} height={0.9} depth={1.15} />
+      </group>
 
       <mesh position={[0, 2.25, 0]} castShadow receiveShadow>
         <boxGeometry args={[7.0, 2.6, 4.3]} />
@@ -567,6 +571,31 @@ function SummitGrandShrine({
       <ShojiWindow width={2.5} height={1.9} position={[0, 2.0, 2.17]} cols={4} rows={3} />
       <ShojiWindow width={1.05} height={1.35} position={[-2.25, 2.05, 2.17]} cols={2} rows={2} />
       <ShojiWindow width={1.05} height={1.35} position={[2.25, 2.05, 2.17]} cols={2} rows={2} />
+      {/* Rear shoji windows & architectural detail */}
+      <ShojiWindow
+        width={2.5}
+        height={1.9}
+        position={[0, 2.0, -2.17]}
+        rotationY={Math.PI}
+        cols={4}
+        rows={3}
+      />
+      <ShojiWindow
+        width={1.05}
+        height={1.35}
+        position={[-2.25, 2.05, -2.17]}
+        rotationY={Math.PI}
+        cols={2}
+        rows={2}
+      />
+      <ShojiWindow
+        width={1.05}
+        height={1.35}
+        position={[2.25, 2.05, -2.17]}
+        rotationY={Math.PI}
+        cols={2}
+        rows={2}
+      />
       <ShojiWindow
         width={2.1}
         height={1.35}
@@ -591,12 +620,18 @@ function SummitGrandShrine({
         </group>
       ))}
 
-      {/* Hanging chochin lanterns flanking entrance */}
+      {/* Hanging chochin lanterns flanking front & rear entrances */}
       <HangingChochin position={[-1.25, 3.22, 2.48]} />
       <HangingChochin position={[1.25, 3.22, 2.48]} />
+      <HangingChochin position={[-1.25, 3.22, -2.48]} />
+      <HangingChochin position={[1.25, 3.22, -2.48]} />
 
-      {/* Gold shrine crest */}
+      {/* Gold shrine crests (front & rear) */}
       <mesh position={[0, 3.35, 2.32]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.34, 0.34, 0.1, 14]} />
+        <meshStandardMaterial color="#eab664" metalness={0.72} roughness={0.24} />
+      </mesh>
+      <mesh position={[0, 3.35, -2.32]} rotation={[Math.PI / 2, 0, 0]} castShadow>
         <cylinderGeometry args={[0.34, 0.34, 0.1, 14]} />
         <meshStandardMaterial color="#eab664" metalness={0.72} roughness={0.24} />
       </mesh>
@@ -614,6 +649,14 @@ function SummitGrandShrine({
         <meshStandardMaterial color="#2c1c23" roughness={0.7} />
       </mesh>
       <ShojiWindow width={1.8} height={1.0} position={[0, 4.7, 1.52]} cols={3} rows={2} />
+      <ShojiWindow
+        width={1.8}
+        height={1.0}
+        position={[0, 4.7, -1.52]}
+        rotationY={Math.PI}
+        cols={3}
+        rows={2}
+      />
       {[-2.35, 2.35].map((px) => (
         <group key={px}>
           <VermilionPillar position={[px, 3.92, 1.55]} height={1.68} radius={0.12} />
@@ -633,6 +676,7 @@ function SummitGrandShrine({
       />
 
       <pointLight position={[0, 2.6, 3.4]} color="#ffb96e" intensity={6.5} distance={16} decay={2} />
+      <pointLight position={[0, 2.6, -3.2]} color="#ffb96e" intensity={4.8} distance={14} decay={2} />
     </group>
   )
 }
@@ -769,7 +813,7 @@ function EasternPavilion({
   )
 }
 
-/** 4. Central Plaza: Grand Pagoda-Style Lantern Focal Point */
+/** 4. Central Plaza: Grand 3-Tier Inazuma Pagoda Focal Point */
 function CentralPagodaLantern({
   position,
   tileTex,
@@ -781,61 +825,72 @@ function CentralPagodaLantern({
 }) {
   return (
     <group position={position}>
-      <mesh position={[0, 0.2, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.55, 1.75, 0.5, 8]} />
+      {/* Wide octagonal stone base terrace */}
+      <mesh position={[0, 0.24, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[2.35, 2.65, 0.56, 8]} />
         <meshStandardMaterial map={stoneTex} bumpMap={stoneTex} bumpScale={0.07} roughness={0.9} />
       </mesh>
-      <mesh position={[0, 0.6, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.15, 1.32, 0.36, 8]} />
-        <meshStandardMaterial color="#59526b" roughness={0.88} />
+      <mesh position={[0, 0.58, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[2.05, 2.2, 0.22, 8]} />
+        <meshStandardMaterial color="#38232b" roughness={0.76} />
       </mesh>
 
-      <mesh position={[0, 1.6, 0]} castShadow>
-        <cylinderGeometry args={[0.38, 0.48, 1.7, 8]} />
-        <meshStandardMaterial color="#c4283c" roughness={0.54} />
-      </mesh>
-      <mesh position={[0, 2.52, 0]} castShadow>
-        <cylinderGeometry args={[0.88, 0.6, 0.24, 8]} />
-        <meshStandardMaterial color="#38232b" roughness={0.72} />
-      </mesh>
+      {/* 8 Vermilion outer columns */}
+      {Array.from({ length: 8 }).map((_, i) => {
+        const angle = (i / 8) * Math.PI * 2 + Math.PI / 8
+        return (
+          <VermilionPillar
+            key={i}
+            position={[Math.cos(angle) * 1.68, 0.7, Math.sin(angle) * 1.68]}
+            height={2.15}
+            radius={0.11}
+          />
+        )
+      })}
 
-      <mesh position={[0, 3.18, 0]}>
-        <boxGeometry args={[1.15, 1.1, 1.15]} />
+      {/* Glowing first-tier sanctuary core */}
+      <mesh position={[0, 1.72, 0]} castShadow>
+        <cylinderGeometry args={[1.15, 1.2, 1.95, 8]} />
         <meshStandardMaterial
           color="#ffe6ad"
           emissive="#ffac38"
-          emissiveIntensity={2.15}
-          roughness={0.25}
+          emissiveIntensity={1.65}
+          roughness={0.32}
         />
       </mesh>
-      {[
-        [-0.56, -0.56],
-        [0.56, -0.56],
-        [-0.56, 0.56],
-        [0.56, 0.56],
-      ].map(([mx, mz], idx) => (
-        <mesh key={idx} position={[mx, 3.18, mz]} castShadow>
-          <boxGeometry args={[0.14, 1.16, 0.14]} />
-          <meshStandardMaterial color="#2a1b22" roughness={0.68} />
-        </mesh>
-      ))}
+      <CurvedRoof width={4.9} depth={4.9} height={1.18} position={[0, 2.85, 0]} tileTex={tileTex} />
 
-      <CurvedRoof width={3.4} depth={3.4} height={0.92} position={[0, 3.72, 0]} tileTex={tileTex} />
-      <mesh position={[0, 4.72, 0]} castShadow>
-        <boxGeometry args={[0.76, 0.65, 0.76]} />
+      {/* Second tier */}
+      <mesh position={[0, 4.1, 0]} castShadow>
+        <boxGeometry args={[1.65, 1.25, 1.65]} />
         <meshStandardMaterial color="#c4283c" roughness={0.54} />
       </mesh>
-      <CurvedRoof width={2.45} depth={2.45} height={0.78} position={[0, 5.02, 0]} tileTex={tileTex} />
+      <mesh position={[0, 4.1, 0]}>
+        <boxGeometry args={[1.22, 0.85, 1.7]} />
+        <meshStandardMaterial
+          color="#ffe6ad"
+          emissive="#ffac38"
+          emissiveIntensity={1.9}
+          roughness={0.28}
+        />
+      </mesh>
+      <CurvedRoof width={3.65} depth={3.65} height={0.98} position={[0, 4.72, 0]} tileTex={tileTex} />
+
+      {/* Third tier + tall golden sorin spire */}
+      <mesh position={[0, 5.75, 0]} castShadow>
+        <boxGeometry args={[1.05, 0.9, 1.05]} />
+        <meshStandardMaterial color="#c4283c" roughness={0.54} />
+      </mesh>
       <CurvedRoof
-        width={1.65}
-        depth={1.65}
-        height={0.65}
-        position={[0, 5.75, 0]}
+        width={2.55}
+        depth={2.55}
+        height={0.88}
+        position={[0, 6.2, 0]}
         hasSpire
         tileTex={tileTex}
       />
 
-      <pointLight position={[0, 3.25, 0]} color="#ffc170" intensity={6.5} distance={15} decay={2} />
+      <pointLight position={[0, 2.6, 0]} color="#ffc170" intensity={7.5} distance={18} decay={2} />
     </group>
   )
 }
@@ -984,13 +1039,21 @@ export function JapaneseArchitecture() {
         stoneTex={stoneTex}
       />
 
-      {/* Accent stone lanterns framing platform approaches */}
+      {/* Accent stone lanterns framing platform approaches & 360-degree rear promenades */}
       <StoneLantern position={[summit.x - 2.6, summitY, summit.z + 3.6]} scale={1.05} />
       <StoneLantern position={[summit.x + 2.6, summitY, summit.z + 3.6]} scale={1.05} />
+      <StoneLantern position={[summit.x - 3.0, summitY, summit.z - 4.2]} scale={0.95} />
+      <StoneLantern position={[summit.x + 3.0, summitY, summit.z - 4.2]} scale={0.95} />
       <StoneLantern position={[western.x + 3.2, westernY, western.z + 1.6]} scale={1.0} />
+      <StoneLantern position={[western.x - 4.2, westernY, western.z - 1.8]} scale={0.95} />
       <StoneLantern position={[eastern.x - 3.2, easternY, eastern.z + 1.6]} scale={1.0} />
+      <StoneLantern position={[eastern.x + 3.8, easternY, eastern.z - 1.8]} scale={0.95} />
+      <StoneLantern position={[central.x - 4.8, centralY, central.z - 4.4]} scale={0.95} />
+      <StoneLantern position={[central.x + 4.6, centralY, central.z + 4.2]} scale={0.95} />
       <StoneLantern position={[southern.x - 4.0, southernY, southern.z + 2.3]} scale={1.05} />
       <StoneLantern position={[southern.x + 3.8, southernY, southern.z + 2.3]} scale={1.05} />
+      <StoneLantern position={[southern.x - 3.8, southernY, southern.z - 3.4]} scale={0.95} />
+      <StoneLantern position={[southern.x + 3.8, southernY, southern.z - 3.4]} scale={0.95} />
     </group>
   )
 }

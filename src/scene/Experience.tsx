@@ -1,12 +1,16 @@
 import { Suspense } from 'react'
 import type { LandmarkId, TourPhase } from '../components/landmarks.ts'
+import type { NpcId } from '../components/npcs.ts'
 import { DistantMountains } from './DistantMountains.tsx'
 import { EnvironmentalPolish } from './EnvironmentalPolish.tsx'
+import { ExpansionDistricts } from './ExpansionDistricts.tsx'
 import { IslandTerrain } from './IslandTerrain.tsx'
 import { JapaneseArchitecture } from './JapaneseArchitecture.tsx'
+import { LivingNPCs } from './LivingNPCs.tsx'
 import { MistAndClouds } from './MistAndClouds.tsx'
 import {
   type CameraMode,
+  type OpeningPhase,
   PlayerController,
   type TravelRequest,
 } from './PlayerController.tsx'
@@ -20,8 +24,13 @@ interface ExperienceProps {
   isInteractionOpen: boolean
   onNearbyLandmarkChange: (id: LandmarkId | null) => void
   onInteract: (id: LandmarkId) => void
+  nearbyNpc: NpcId | null
+  onNearbyNpcChange: (id: NpcId | null) => void
+  onInteractNpc: (id: NpcId) => void
   travelRequest: TravelRequest | null
   tourState: { phase: TourPhase; chapterId: LandmarkId; isPaused: boolean }
+  openingPhase: OpeningPhase
+  onOpeningFlightComplete: () => void
 }
 
 export function Experience({
@@ -30,13 +39,18 @@ export function Experience({
   isInteractionOpen,
   onNearbyLandmarkChange,
   onInteract,
+  nearbyNpc,
+  onNearbyNpcChange,
+  onInteractNpc,
   travelRequest,
   tourState,
+  openingPhase,
+  onOpeningFlightComplete,
 }: ExperienceProps) {
   return (
     <>
       <color attach="background" args={['#b882a8']} />
-      <fog attach="fog" args={['#dfa3c2', 78, 235]} />
+      <fog attach="fog" args={['#dfa3c2', 135, 340]} />
 
       <SkyBackdrop />
 
@@ -48,14 +62,14 @@ export function Experience({
         intensity={1.9}
         color="#ffd2a1"
         castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
         shadow-camera-near={5}
-        shadow-camera-far={140}
-        shadow-camera-left={-38}
-        shadow-camera-right={38}
-        shadow-camera-top={32}
-        shadow-camera-bottom={-32}
+        shadow-camera-far={210}
+        shadow-camera-left={-88}
+        shadow-camera-right={88}
+        shadow-camera-top={76}
+        shadow-camera-bottom={-76}
         shadow-bias={-0.0005}
         shadow-normalBias={0.02}
       />
@@ -77,6 +91,8 @@ export function Experience({
       <WaterSystem />
       <IslandTerrain />
       <JapaneseArchitecture />
+      <ExpansionDistricts />
+      <LivingNPCs nearbyNpc={nearbyNpc} />
       <Suspense fallback={null}>
         <Vegetation />
       </Suspense>
@@ -87,8 +103,12 @@ export function Experience({
         isInteractionOpen={isInteractionOpen}
         onNearbyLandmarkChange={onNearbyLandmarkChange}
         onInteract={onInteract}
+        onNearbyNpcChange={onNearbyNpcChange}
+        onInteractNpc={onInteractNpc}
         travelRequest={travelRequest}
         tourState={tourState}
+        openingPhase={openingPhase}
+        onOpeningFlightComplete={onOpeningFlightComplete}
       />
       <DistantMountains />
       <MistAndClouds />

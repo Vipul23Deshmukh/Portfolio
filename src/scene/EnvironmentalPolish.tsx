@@ -91,32 +91,57 @@ export function EnvironmentalPolish() {
 
     // Along key staircases and paths
     raw.push(
-      [-2.8, -8.5],
-      [0.2, -8.5],
-      [-9.6, -2.5],
-      [-9.2, -5.0],
-      [-3.5, 4.6],
-      [-0.8, 4.6],
-      [-8.5, 13.8],
-      [-10.4, 16.5],
-      [13.4, 0.6],
-      [16.8, 12.2],
+      [-5.6, -15.8],
+      [-3.0, -15.8],
+      [-18.2, -1.8],
+      [-17.8, -4.4],
+      [-6.8, 11.2],
+      [-3.6, 11.2],
+      [-15.5, 24.4],
+      [-18.5, 25.2],
+      [18.8, 0.8],
+      [-26.2, 4.2],
+      [-26.0, 18.8],
+      // Phase 18: Northern Shrine mountain pass & outer trail lanterns
+      [-2.0, -36.5],
+      [-1.5, -40.5],
+      [-1.8, -44.2],
+      [-25.5, 25.4],
+      [28.2, 18.0],
+      [35.5, -4.6],
+      [28.5, -18.8],
+      [-39.5, -12.2],
+      // Perimeter loop & district approach lanterns
+      [-24.5, -36.2],
+      [-13.0, -42.5],
+      [9.5, -42.0],
+      [20.5, -36.2],
+      [39.5, 4.5],
+      [35.5, 16.5],
+      [-22.5, 25.6],
+      [-36.5, -7.8],
     )
 
     return raw.map(([x, z]) => [x, getTerrainHeight(x, z), z])
   }, [])
 
-  // Fireflies near bamboo grove, waterfalls, and shrine gardens
+  // Fireflies near bamboo grove, upper waterfall, and shrine gardens
   const fireflies = useMemo(() => {
     const eastern = TEMPLE_PLATFORMS.find((p) => p.id === 'eastern')!
     const upper = WATERFALL_LOCATIONS.upperEast
-    const lower = WATERFALL_LOCATIONS.lowerWest
     const zones: Array<[number, number, number, number]> = [
       [eastern.x + 4.8, eastern.z - 0.5, 4.5, 14], // bamboo grove
       [upper.x + 0.5, upper.z + 2.0, 3.8, 10], // upper waterfall
-      [lower.x + 1.5, lower.z + 1.5, 4.2, 10], // lower waterfall
-      [-14.5, -1.5, 4.5, 8], // western garden
-      [-6.5, 9.5, 4.5, 8], // southern garden
+      [-18.5, -1.5, 5.5, 10], // western garden
+      [-8.5, 11.5, 5.5, 10], // southern garden
+      // Phase 18: Living district firefly glades
+      [-43.0, -17.5, 6.5, 16], // Hidden Bamboo Trail
+      [-37.5, -12.5, 5.0, 10],
+      [-32.5, 26.5, 6.0, 10], // Sakura Village
+      [44.0, -2.5, 5.0, 10], // Engineering Garden
+      [34.0, -28.0, 5.5, 12], // AI Research Sanctuary
+      [34.0, 22.0, 5.0, 8], // Adventure Harbor
+      [-2.5, -46.5, 5.5, 8], // Mountain Training Grounds
     ]
 
     const list: Array<{ x: number; y: number; z: number; phase: number; speed: number }> = []
@@ -141,10 +166,9 @@ export function EnvironmentalPolish() {
     return list
   }, [])
 
-  // Soft waterfall spray particles at both waterfall bases
+  // Soft waterfall spray particles at upper waterfall base
   const sprayParticles = useMemo(() => {
     const upper = WATERFALL_LOCATIONS.upperEast
-    const lower = WATERFALL_LOCATIONS.lowerWest
     const list: Array<{
       bx: number
       by: number
@@ -172,16 +196,15 @@ export function EnvironmentalPolish() {
     }
 
     addSpray(upper.x + 0.1, upper.bottomY + 0.35, upper.z + 0.85, 20, 1000)
-    addSpray(lower.x + 0.35, 0.05, lower.z + 1.0, 22, 2000)
     return list
   }, [])
 
   // Subtle warm atmospheric sunset dust motes
   const dustMotes = useMemo(() => {
-    return Array.from({ length: 30 }).map((_, i) => ({
-      x: (seededRandom(3000 + i * 4) - 0.5) * 44,
-      y: 2.5 + seededRandom(3000 + i * 4 + 1) * 13,
-      z: (seededRandom(3000 + i * 4 + 2) - 0.5) * 36,
+    return Array.from({ length: 72 }).map((_, i) => ({
+      x: (seededRandom(3000 + i * 4) - 0.5) * 130,
+      y: 2.5 + seededRandom(3000 + i * 4 + 1) * 16,
+      z: (seededRandom(3000 + i * 4 + 2) - 0.5) * 110,
       phase: seededRandom(3000 + i * 4 + 3) * Math.PI * 2,
     }))
   }, [])

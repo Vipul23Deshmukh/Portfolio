@@ -88,14 +88,14 @@ export function WaterSystem() {
 
   // Outer ocean plane for distant horizon
   const outerOceanGeo = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(420, 420, 36, 36)
+    const geo = new THREE.PlaneGeometry(520, 520, 36, 36)
     geo.rotateX(-Math.PI / 2)
     return geo
   }, [])
 
   // Inner high-resolution coastal ocean with precomputed shoreline factor
   const coastalOceanGeo = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(92, 80, 140, 120)
+    const geo = new THREE.PlaneGeometry(240, 204, 220, 185)
     geo.rotateX(-Math.PI / 2)
     const pos = geo.attributes.position as THREE.BufferAttribute
     const shore = new Float32Array(pos.count)
@@ -163,7 +163,6 @@ export function WaterSystem() {
   }, [])
 
   const upper = WATERFALL_LOCATIONS.upperEast
-  const lower = WATERFALL_LOCATIONS.lowerWest
 
   const upperWaterfallInnerGeo = useMemo(
     () => createCurvedWaterfallGeometry(2.75, upper.topY - upper.bottomY + 0.45, 0.65),
@@ -172,14 +171,6 @@ export function WaterSystem() {
   const upperWaterfallOuterGeo = useMemo(
     () => createCurvedWaterfallGeometry(2.35, upper.topY - upper.bottomY + 0.4, 0.8),
     [upper.topY, upper.bottomY],
-  )
-  const lowerWaterfallInnerGeo = useMemo(
-    () => createCurvedWaterfallGeometry(3.1, lower.topY - lower.bottomY + 0.85, 0.72),
-    [lower.topY, lower.bottomY],
-  )
-  const lowerWaterfallOuterGeo = useMemo(
-    () => createCurvedWaterfallGeometry(2.65, lower.topY - lower.bottomY + 0.8, 0.88),
-    [lower.topY, lower.bottomY],
   )
 
   const coastalOceanMat = useMemo(
@@ -531,35 +522,6 @@ export function WaterSystem() {
           material={mistMat}
         >
           <planeGeometry args={[5.4, 3.2]} />
-        </mesh>
-      </group>
-
-      {/* Waterfall 2: Lower west cove cliff */}
-      <group position={[lower.x, (lower.topY + lower.bottomY) * 0.5 - 0.1, lower.z]}>
-        <mesh
-          geometry={lowerWaterfallInnerGeo}
-          rotation={[-0.18, 0.35, 0]}
-          material={waterfallInnerMat}
-        />
-        <mesh
-          geometry={lowerWaterfallOuterGeo}
-          position={[0.04, 0, 0.08]}
-          rotation={[-0.18, 0.35, 0]}
-          material={waterfallOuterMat}
-        />
-        <mesh
-          position={[0.35, -(lower.topY - lower.bottomY) * 0.5 - 0.52, 1.0]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          material={foamRingMat}
-        >
-          <planeGeometry args={[5.6, 4.6]} />
-        </mesh>
-        <mesh
-          position={[0.35, -(lower.topY - lower.bottomY) * 0.5 + 0.35, 1.2]}
-          rotation={[0, 0.35, 0]}
-          material={mistMat}
-        >
-          <planeGeometry args={[6.2, 3.6]} />
         </mesh>
       </group>
     </group>

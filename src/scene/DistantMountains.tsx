@@ -68,10 +68,10 @@ function createAlpineRidgeGeometry(spec: RidgeArcSpec): THREE.BufferGeometry {
 const RIDGE_ARCS: RidgeArcSpec[] = [
   // Layer 0: Mid-distant flanking & rear ridge
   {
-    zOffset: -78,
-    width: 195,
-    depth: 38,
-    maxHeight: 28,
+    zOffset: -124,
+    width: 280,
+    depth: 46,
+    maxHeight: 34,
     seed: 1.7,
     valleyColor: '#2d2247',
     crestColor: '#69518c',
@@ -80,10 +80,10 @@ const RIDGE_ARCS: RidgeArcSpec[] = [
   },
   // Layer 1: Twilight purple alpine range
   {
-    zOffset: -108,
-    width: 245,
-    depth: 44,
-    maxHeight: 38,
+    zOffset: -158,
+    width: 335,
+    depth: 52,
+    maxHeight: 45,
     seed: 4.3,
     valleyColor: '#48376b',
     crestColor: '#9174b3',
@@ -92,10 +92,10 @@ const RIDGE_ARCS: RidgeArcSpec[] = [
   },
   // Layer 2: Lighter misty lavender distant range
   {
-    zOffset: -142,
-    width: 300,
-    depth: 52,
-    maxHeight: 50,
+    zOffset: -196,
+    width: 395,
+    depth: 60,
+    maxHeight: 58,
     seed: 7.9,
     valleyColor: '#6f5994',
     crestColor: '#c29fcd',
@@ -104,10 +104,10 @@ const RIDGE_ARCS: RidgeArcSpec[] = [
   },
   // Layer 3: Pale rose-lavender far horizon silhouette
   {
-    zOffset: -178,
-    width: 350,
-    depth: 58,
-    maxHeight: 62,
+    zOffset: -236,
+    width: 450,
+    depth: 68,
+    maxHeight: 72,
     seed: 11.4,
     valleyColor: '#947bb3',
     crestColor: '#e0badb',

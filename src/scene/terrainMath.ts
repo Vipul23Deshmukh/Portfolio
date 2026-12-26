@@ -20,16 +20,15 @@ export interface PathSegment {
 }
 
 export const TEMPLE_PLATFORMS: PlatformSpec[] = [
-  { id: 'summit', x: -1.0, z: -15.5, rx: 6.2, rz: 4.8, elevation: 12.6 },
-  { id: 'western', x: -17.5, z: -4.5, rx: 6.0, rz: 4.8, elevation: 8.2 },
-  { id: 'eastern', x: 15.5, z: -5.5, rx: 5.8, rz: 4.6, elevation: 7.4 },
-  { id: 'central', x: -2.0, z: -1.5, rx: 4.8, rz: 4.4, elevation: 6.2 },
-  { id: 'southern', x: -2.5, z: 11.5, rx: 6.6, rz: 5.0, elevation: 3.4 },
+  { id: 'summit', x: -3.5, z: -26.5, rx: 9.0, rz: 7.4, elevation: 13.4 },
+  { id: 'western', x: -29.0, z: -4.5, rx: 8.8, rz: 7.2, elevation: 8.6 },
+  { id: 'eastern', x: 23.0, z: -5.5, rx: 8.6, rz: 7.0, elevation: 7.6 },
+  { id: 'central', x: -6.2, z: -1.0, rx: 9.2, rz: 8.6, elevation: 6.2 },
+  { id: 'southern', x: -4.5, z: 22.0, rx: 9.2, rz: 7.2, elevation: 3.4 },
 ]
 
 export const WATERFALL_LOCATIONS = {
   upperEast: { x: 7.2, z: -12.5, topY: 11.2, bottomY: 5.2 },
-  lowerWest: { x: -19.5, z: 4.8, topY: 6.8, bottomY: 0.4 },
 } as const
 
 export interface BridgeSpec {
@@ -53,7 +52,7 @@ export interface PathRoute {
 export const BRIDGE_CROSSINGS: BridgeSpec[] = [
   { id: 'upper', x: 5.62, z: -3.2, y: 6.75, rotationY: 0.25, span: 6.4, width: 2.0, archHeight: 0.92 },
   { id: 'mid', x: 8.53, z: 4.5, y: 4.92, rotationY: 0.24, span: 7.6, width: 1.95, archHeight: 1.05 },
-  { id: 'lower', x: 10.76, z: 13.5, y: 3.08, rotationY: 0.0, span: 8.8, width: 2.05, archHeight: 1.15 },
+  { id: 'lower', x: -24.5, z: 11.5, y: 3.15, rotationY: Math.PI * 0.52, span: 10.2, width: 2.1, archHeight: 1.15 },
 ]
 
 export const PATH_ROUTES: PathRoute[] = [
@@ -61,56 +60,92 @@ export const PATH_ROUTES: PathRoute[] = [
   {
     id: 'summit_to_central',
     kind: 'staircase',
-    width: 2.35,
+    width: 2.5,
     points: [
-      [-1.0, -11.3],
-      [-1.3, -9.2],
-      [-1.7, -7.2],
-      [-2.0, -5.2],
+      [-3.5, -19.8],
+      [-4.4, -15.8],
+      [-5.3, -12.2],
+      [-6.2, -9.2],
+    ],
+  },
+  // Secondary scenic path: Summit East Overlook -> Central Plaza (skirting upper waterfall)
+  {
+    id: 'summit_east_overlook',
+    kind: 'path',
+    width: 1.85,
+    points: [
+      [3.5, -22.5],
+      [4.5, -16.8],
+      [2.8, -11.2],
+      [0.8, -6.5],
     ],
   },
   // Western steps: Western Shrine -> Central Plaza
   {
     id: 'western_to_central',
     kind: 'staircase',
-    width: 1.95,
+    width: 2.1,
     points: [
-      [-12.2, -4.4],
-      [-10.2, -3.7],
-      [-8.1, -2.7],
-      [-6.0, -1.6],
+      [-20.8, -3.8],
+      [-18.2, -3.0],
+      [-16.2, -2.0],
+      [-14.6, -1.2],
+    ],
+  },
+  // Secondary scenic path: Western South Cove Overlook -> Central Plaza
+  {
+    id: 'western_south_cove_path',
+    kind: 'path',
+    width: 1.8,
+    points: [
+      [-24.2, 2.0],
+      [-19.5, 4.2],
+      [-15.5, 3.6],
+      [-12.5, 2.6],
     ],
   },
   // Central steps: Central Plaza -> Southern Waterfront Temple
   {
     id: 'central_to_southern',
     kind: 'staircase',
-    width: 2.1,
+    width: 2.25,
     points: [
-      [-2.0, 2.2],
-      [-2.15, 4.7],
-      [-2.35, 7.2],
+      [-6.2, 7.2],
+      [-5.6, 11.2],
+      [-4.8, 15.2],
     ],
   },
-  // Southern waterfront landing steps
+  // Secondary scenic path: Central East Riverside Promenade -> Southern Temple
+  {
+    id: 'central_east_promenade',
+    kind: 'path',
+    width: 1.85,
+    points: [
+      [1.2, 4.2],
+      [3.0, 9.2],
+      [2.8, 14.5],
+      [1.5, 19.2],
+    ],
+  },
+  // Southern Temple -> Sakura Village waterfront approach
   {
     id: 'southern_landing',
     kind: 'staircase',
-    width: 2.0,
+    width: 2.1,
     points: [
-      [-7.0, 14.2],
-      [-8.8, 15.6],
-      [-10.8, 17.4],
+      [-12.5, 24.5],
+      [-15.5, 25.5],
+      [-18.5, 26.2],
     ],
   },
   // Central Plaza -> Bridge 1 West Abutment
   {
     id: 'central_to_bridge1',
     kind: 'path',
-    width: 1.8,
+    width: 1.9,
     points: [
-      [2.0, -1.5],
-      [2.25, -1.95],
+      [1.5, -1.4],
+      [2.0, -1.9],
       [2.52, -2.41],
     ],
   },
@@ -118,21 +153,21 @@ export const PATH_ROUTES: PathRoute[] = [
   {
     id: 'bridge1_to_eastern',
     kind: 'staircase',
-    width: 1.85,
+    width: 1.95,
     points: [
       [8.72, -3.99],
-      [9.7, -4.65],
-      [10.75, -5.35],
+      [11.8, -4.6],
+      [15.2, -5.2],
     ],
   },
   // Southern Plaza -> Bridge 2 West Abutment
   {
     id: 'southern_to_bridge2',
     kind: 'path',
-    width: 1.75,
+    width: 1.85,
     points: [
-      [2.5, 8.7],
-      [3.55, 7.05],
+      [1.8, 17.8],
+      [3.4, 11.6],
       [4.84, 5.4],
     ],
   },
@@ -140,34 +175,148 @@ export const PATH_ROUTES: PathRoute[] = [
   {
     id: 'bridge2_to_eastern_approach',
     kind: 'path',
-    width: 1.75,
+    width: 1.85,
     points: [
       [12.22, 3.6],
-      [13.6, 1.9],
-      [14.7, 0.1],
-      [15.35, -1.55],
+      [16.2, 1.8],
+      [19.5, -0.5],
+      [21.5, -2.0],
     ],
   },
-  // Southern Plaza -> Bridge 3 West Abutment
+  // Western Shrine -> Bridge 3 North Abutment (across Western Cove)
   {
-    id: 'southern_to_bridge3',
-    kind: 'path',
-    width: 1.85,
+    id: 'western_to_bridge3',
+    kind: 'staircase',
+    width: 2.0,
     points: [
-      [2.95, 11.75],
-      [4.55, 12.75],
-      [6.36, 13.5],
+      [-26.5, 1.8],
+      [-25.6, 4.2],
+      [-24.8, 6.4],
     ],
   },
-  // Bridge 3 East Abutment -> SE Headland
+  // Bridge 3 South Abutment -> Sakura Village Plaza
   {
-    id: 'bridge3_to_se_headland',
+    id: 'bridge3_to_sakura_village',
     kind: 'path',
-    width: 1.85,
+    width: 2.0,
     points: [
-      [15.16, 13.5],
-      [16.9, 13.05],
-      [18.8, 11.8],
+      [-24.2, 16.6],
+      [-26.8, 20.5],
+      [-29.5, 24.0],
+      [-32.0, 26.5],
+    ],
+  },
+  // Southern Landing -> Sakura Village (SW Coastal Trail)
+  {
+    id: 'southern_to_sakura_village',
+    kind: 'path',
+    width: 1.9,
+    points: [
+      [-18.5, 26.2],
+      [-23.0, 26.5],
+      [-27.5, 26.5],
+      [-32.0, 26.5],
+    ],
+  },
+  // Bridge 2 East Abutment -> Adventure Harbor (SE Coastal Trail)
+  {
+    id: 'bridge2_to_harbor',
+    kind: 'path',
+    width: 1.9,
+    points: [
+      [12.22, 3.6],
+      [17.5, 8.8],
+      [23.5, 14.2],
+      [29.0, 18.8],
+      [34.0, 22.0],
+    ],
+  },
+  // Eastern Pavilion -> Engineering Garden (E)
+  {
+    id: 'eastern_to_engineering_garden',
+    kind: 'path',
+    width: 1.9,
+    points: [
+      [30.5, -5.0],
+      [35.0, -4.0],
+      [39.5, -3.2],
+      [44.0, -2.5],
+    ],
+  },
+  // Eastern Pavilion -> AI Research Sanctuary (NE)
+  {
+    id: 'eastern_to_ai_sanctuary',
+    kind: 'staircase',
+    width: 1.9,
+    points: [
+      [25.5, -11.5],
+      [28.5, -16.8],
+      [31.2, -22.2],
+      [34.0, -28.0],
+    ],
+  },
+  // Western Shrine -> Hidden Bamboo Trail (NW)
+  {
+    id: 'western_to_bamboo_trail',
+    kind: 'path',
+    width: 1.9,
+    points: [
+      [-36.5, -6.5],
+      [-39.2, -10.5],
+      [-41.8, -14.5],
+      [-44.0, -18.0],
+    ],
+  },
+  // Northern Summit -> Mountain Training Grounds (Wide Open Mountain Pass)
+  {
+    id: 'summit_to_mountain_grounds',
+    kind: 'staircase',
+    width: 2.15,
+    points: [
+      [-3.5, -33.2],
+      [-3.2, -36.5],
+      [-2.8, -39.8],
+      [-2.5, -43.0],
+      [-2.5, -46.0],
+    ],
+  },
+  // Perimeter Loop: Hidden Bamboo Trail -> Mountain Training Grounds
+  {
+    id: 'bamboo_to_mountain_loop',
+    kind: 'path',
+    width: 1.8,
+    points: [
+      [-44.0, -18.0],
+      [-36.0, -27.5],
+      [-24.5, -37.0],
+      [-13.0, -43.5],
+      [-2.5, -46.0],
+    ],
+  },
+  // Perimeter Loop: Mountain Training Grounds -> AI Research Sanctuary
+  {
+    id: 'mountain_to_ai_loop',
+    kind: 'path',
+    width: 1.8,
+    points: [
+      [-2.5, -46.0],
+      [9.5, -43.0],
+      [20.5, -37.0],
+      [28.5, -32.0],
+      [34.0, -28.0],
+    ],
+  },
+  // Perimeter Loop: Engineering Garden -> Adventure Harbor
+  {
+    id: 'engineering_to_harbor_loop',
+    kind: 'staircase',
+    width: 1.8,
+    points: [
+      [44.0, -2.5],
+      [39.5, 4.5],
+      [36.5, 11.5],
+      [35.2, 17.0],
+      [34.0, 22.0],
     ],
   },
 ]
@@ -234,6 +383,22 @@ function ellipseMask(x: number, z: number, cx: number, cz: number, rx: number, r
   return 1 - smoothstep(0.6, 1.03, dist + noise)
 }
 
+function capsuleMask(
+  x: number,
+  z: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  radius: number,
+  warp = 0.15,
+): number {
+  const { dist } = distToSegment(x, z, ax, az, bx, bz)
+  const normDist = dist / radius
+  const noise = fbm(x * 0.12, z * 0.12, 3) * warp + fbm(x * 0.34, z * 0.34, 2) * (warp * 0.35)
+  return 1 - smoothstep(0.55, 1.02, normDist + noise)
+}
+
 function distToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): { dist: number; t: number } {
   const vx = bx - ax
   const vz = bz - az
@@ -265,7 +430,7 @@ export function getPlatformBlend(x: number, z: number): { factor: number; elevat
     const dx = (x - p.x) / p.rx
     const dz = (z - p.z) / p.rz
     const dist = Math.sqrt(dx * dx + dz * dz)
-    const factor = 1 - smoothstep(0.72, 1.08, dist)
+    const factor = 1 - smoothstep(0.86, 1.24, dist)
     if (factor > maxFactor) {
       maxFactor = factor
       targetElevation = p.elevation
@@ -284,19 +449,57 @@ function terraceQuantize(h: number, stepSize: number, sharpness: number): number
 }
 
 export function getTerrainHeight(x: number, z: number): number {
-  // Large connected irregular archipelago footprint
-  const mainBody = ellipseMask(x, z, 0, 0, 31, 23, 0.21)
-  const northRidge = ellipseMask(x, z, -1, -13, 22, 13, 0.19)
-  const westHeadland = ellipseMask(x, z, -19, -3, 12, 11, 0.23)
-  const eastHeadland = ellipseMask(x, z, 18, 2, 13, 13, 0.23)
-  const southShore = ellipseMask(x, z, 2, 13, 21, 10, 0.23)
+  // Spacious central open-world archipelago footprint
+  const mainBody = ellipseMask(x, z, -3, 0, 42, 33, 0.19)
+  const northRidge = ellipseMask(x, z, -3, -22, 32, 18, 0.18)
+  const westHeadland = ellipseMask(x, z, -30, -3, 18, 15, 0.2)
+  const eastHeadland = ellipseMask(x, z, 24, 1, 18, 16, 0.2)
+  const southShore = ellipseMask(x, z, -2, 22, 28, 14, 0.2)
 
-  let landMask = Math.max(mainBody, northRidge, westHeadland, eastHeadland, southShore)
+  // Organic outer-ring peninsulas & ridges for the 6 living-world districts
+  const swPeninsula = ellipseMask(x, z, -33, 26, 17, 12, 0.18)
+  const seBayHeadland = ellipseMask(x, z, 34, 22, 16, 12, 0.18)
+  const eastPeninsula = ellipseMask(x, z, 44, -2, 16, 13, 0.15)
+  const neCliffTerrace = ellipseMask(x, z, 34, -28, 15, 12, 0.15)
+  const nwRavine = ellipseMask(x, z, -44, -18, 16, 13, 0.17)
+  const northHighRidge = ellipseMask(x, z, -2, -46, 24, 13, 0.17)
 
-  // Carve western waterfall cove into the SW coastline
-  const westCoveDist = Math.hypot((x + 21.5) / 8.5, (z - 10.5) / 7.5)
+  // Natural land necks / isthmuses connecting all districts seamlessly
+  const swNeck = capsuleMask(x, z, -12, 24, -31, 26, 7.5, 0.12)
+  const seNeck = capsuleMask(x, z, 15, 6, 32, 20, 7.8, 0.12)
+  const eastNeck = capsuleMask(x, z, 24, -4, 41, -2, 8.2, 0.12)
+  const neNeck = capsuleMask(x, z, 23, -8, 32, -26, 7.4, 0.12)
+  const neNorthNeck = capsuleMask(x, z, 28, -30, 12, -43, 6.8, 0.12)
+  const nwNeck = capsuleMask(x, z, -30, -5, -42, -17, 7.8, 0.12)
+  const nwNorthNeck = capsuleMask(x, z, -38, -22, -16, -43, 7.0, 0.12)
+  const northNeck = capsuleMask(x, z, -3, -27, -2, -45, 9.5, 0.12)
+
+  let landMask = Math.max(
+    mainBody,
+    northRidge,
+    westHeadland,
+    eastHeadland,
+    southShore,
+    swPeninsula,
+    seBayHeadland,
+    eastPeninsula,
+    neCliffTerrace,
+    nwRavine,
+    northHighRidge,
+    swNeck,
+    seNeck,
+    eastNeck,
+    neNeck,
+    neNorthNeck,
+    nwNeck,
+    nwNorthNeck,
+    northNeck,
+  )
+
+  // Carve western waterfall cove between Western Shrine & Sakura Village (spanned by Bridge 3)
+  const westCoveDist = Math.hypot((x + 23.0) / 8.5, (z - 11.0) / 6.2)
   const westCove = 1 - smoothstep(0.45, 1.05, westCoveDist)
-  landMask = Math.max(0, landMask - westCove * 0.88)
+  landMask = Math.max(0, landMask - westCove * 0.92)
 
   if (landMask <= 0.002) {
     return -2.6
@@ -308,8 +511,12 @@ export function getTerrainHeight(x: number, z: number): number {
   let h = -2.4 + coastalLift + inlandLift
 
   // Broad stepped elevation gradient from south bay up to northern summit
-  const northSlope = smoothstep(18, -19, z)
-  h += northSlope * 6.5 * smoothstep(0.18, 0.68, landMask)
+  const northSlope = smoothstep(24, -26, z)
+  h += northSlope * 6.8 * smoothstep(0.18, 0.68, landMask)
+
+  // Extra northern ridge lift for the outer Mountain Training Grounds
+  const outerNorthLift = smoothstep(-32, -48, z) * 3.6 * smoothstep(0.25, 0.75, northHighRidge)
+  h += outerNorthLift
 
   // Terraced separation between elevation levels
   if (h > 1.2) {
@@ -317,9 +524,10 @@ export function getTerrainHeight(x: number, z: number): number {
     h = h * 0.58 + terraced * 0.42
   }
 
-  // Rugged cliff ridges behind northern summit
-  const backPeak = Math.exp(-((z + 22.5) ** 2) / 28) * Math.exp(-((x + 2) ** 2) / 240)
-  h += backPeak * (5.6 + Math.abs(fbm(x * 0.22, z * 0.22, 3)) * 3.4)
+  // Flanking alpine crags behind Northern Shrine (leaving center mountain pass open & flat)
+  const westCrag = Math.exp(-((z + 34.0) ** 2) / 30) * Math.exp(-((x + 17) ** 2) / 55)
+  const eastCrag = Math.exp(-((z + 34.0) ** 2) / 30) * Math.exp(-((x - 13) ** 2) / 55)
+  h += (westCrag + eastCrag) * (4.8 + Math.abs(fbm(x * 0.22, z * 0.22, 3)) * 2.6)
 
   // Craggy rock relief (stronger on slopes/coastlines, softer on inner plateaus)
   const crag = fbm(x * 0.22, z * 0.22, 4) * 1.1 + Math.abs(fbm(x * 0.48, z * 0.48, 2)) * 0.45
@@ -340,7 +548,7 @@ export function getTerrainHeight(x: number, z: number): number {
         getRawPathGuide(x, z + 1.2) +
         getRawPathGuide(x, z - 1.2)) *
       0.25
-    h = h * (1 - pathFactor * 0.55) + avgNeighbors * (pathFactor * 0.55)
+    h = h * (1 - pathFactor * 0.65) + avgNeighbors * (pathFactor * 0.65)
   }
 
   // Carve winding central river channel
@@ -374,8 +582,8 @@ export function getTerrainHeight(x: number, z: number): number {
 function getRawPathGuide(x: number, z: number): number {
   const plat = getPlatformBlend(x, z)
   if (plat.factor > 0.5) return plat.elevation
-  const northSlope = smoothstep(18, -19, z)
-  return 2.2 + northSlope * 7.8
+  const northSlope = smoothstep(24, -26, z)
+  return 2.4 + northSlope * 8.2
 }
 
 export function getSurfaceHeight(x: number, z: number): number {

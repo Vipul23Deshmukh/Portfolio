@@ -30,11 +30,12 @@ function createStoneGrainTexture(): THREE.CanvasTexture {
 }
 
 const STAIR_ELEVATIONS: Record<string, { startY: number; endY: number }> = {
-  summit_to_central: { startY: 12.7, endY: 6.3 },
-  western_to_central: { startY: 8.3, endY: 6.3 },
+  summit_to_central: { startY: 13.5, endY: 6.3 },
+  western_to_central: { startY: 8.7, endY: 6.3 },
   central_to_southern: { startY: 6.3, endY: 3.5 },
-  southern_landing: { startY: 3.5, endY: getTerrainHeight(-10.8, 17.4) + 0.08 },
-  bridge1_to_eastern: { startY: 6.92, endY: 7.5 },
+  southern_landing: { startY: 3.5, endY: getTerrainHeight(-18.5, 26.2) + 0.08 },
+  bridge1_to_eastern: { startY: 6.92, endY: 7.7 },
+  western_to_bridge3: { startY: 8.7, endY: 3.25 },
 }
 
 function buildRibbonGeometry(
@@ -237,57 +238,83 @@ function StoneStaircase({
   route: PathRoute
   stoneBump: THREE.CanvasTexture
 }) {
+  const isRetainingWallRoute =
+    route.id === 'summit_to_central' ||
+    route.id === 'summit_to_mountain_grounds' ||
+    route.id === 'eastern_to_ai_sanctuary' ||
+    route.id === 'engineering_to_harbor_loop'
+
   const steps = useMemo<StairStepItem[]>(() => {
     const curve = new THREE.CatmullRomCurve3(
       route.points.map(([x, z]) => new THREE.Vector3(x, 0, z)),
     )
-    const elev = STAIR_ELEVATIONS[route.id] ?? {
-      startY: getTerrainHeight(route.points[0][0], route.points[0][1]) + 0.1,
-      endY:
-        getTerrainHeight(
-          route.points[route.points.length - 1][0],
-          route.points[route.points.length - 1][1],
-        ) + 0.1,
-    }
-
+    const fixedElev = STAIR_ELEVATIONS[route.id]
     const totalLen = curve.getLength()
-    const numSteps = Math.max(6, Math.round(Math.abs(elev.endY - elev.startY) / 0.27))
+    const rise = fixedElev
+      ? Math.abs(fixedElev.endY - fixedElev.startY)
+      : Math.abs(
+          getTerrainHeight(route.points[0][0], route.points[0][1]) -
+            getTerrainHeight(
+              route.points[route.points.length - 1][0],
+              route.points[route.points.length - 1][1],
+            ),
+        )
+
+    const numSteps = Math.max(6, Math.ceil(totalLen / 0.72), Math.round(rise / 0.25))
     const stepLen = totalLen / numSteps
     const palette = ['#e4d5c2', '#dccab5', '#d5c2ac']
 
-    const result: StairStepItem[] = []
+    const rawHeights: number[] = []
+    const pts: Array<{ pt: THREE.Vector3; rotY: number }> = []
     for (let i = 0; i < numSteps; i++) {
       const t = (i + 0.5) / numSteps
       const pt = curve.getPointAt(t)
       const tan = curve.getTangentAt(t).normalize()
       const rotY = Math.atan2(tan.x, tan.z)
-      const linearY = elev.startY + (elev.endY - elev.startY) * t
       const groundY = getTerrainHeight(pt.x, pt.z)
-      const stepY = Math.max(linearY, groundY + 0.06)
-
-      result.push({
-        x: pt.x,
-        y: stepY,
-        z: pt.z,
-        rotY,
-        stepLen,
-        color: palette[i % palette.length],
-      })
+      if (fixedElev) {
+        const linearY = fixedElev.startY + (fixedElev.endY - fixedElev.startY) * t
+        rawHeights.push(Math.max(linearY, groundY + 0.06))
+      } else {
+        rawHeights.push(groundY + 0.08)
+      }
+      pts.push({ pt, rotY })
     }
-    return result
+
+    // Smooth non-fixed terrain staircases so steps transition evenly without jagged bumps
+    let heights = rawHeights
+    if (!fixedElev) {
+      for (let pass = 0; pass < 3; pass++) {
+        heights = heights.map((h, i) => {
+          if (i === 0 || i === heights.length - 1) return h
+          const avg = (heights[i - 1] + h * 2 + heights[i + 1]) * 0.25
+          return Math.max(rawHeights[i] - 0.02, avg)
+        })
+      }
+    }
+
+    return pts.map(({ pt, rotY }, i) => ({
+      x: pt.x,
+      y: heights[i],
+      z: pt.z,
+      rotY,
+      stepLen,
+      color: palette[i % palette.length],
+    }))
   }, [route])
 
-  const treadHeight = 0.48
-  const curbHeight = 0.62
+  const treadHeight = 0.78
+  const curbHeight = 0.96
   const curbOffset = route.width * 0.5 + 0.14
+  const wallOffset = curbOffset + 0.24
 
   return (
     <group>
       {steps.map((s, idx) => (
         <group key={idx} position={[s.x, s.y, s.z]} rotation={[0, s.rotY, 0]}>
-          {/* Sandstone stair tread anchored into slope */}
+          {/* Sandstone stair tread deeply anchored into slope */}
           <mesh position={[0, -treadHeight * 0.5, 0]} castShadow receiveShadow>
-            <boxGeometry args={[route.width, treadHeight, s.stepLen * 1.24]} />
+            <boxGeometry args={[route.width, treadHeight, s.stepLen * 1.08]} />
             <meshStandardMaterial
               color={s.color}
               bumpMap={stoneBump}
@@ -297,14 +324,27 @@ function StoneStaircase({
             />
           </mesh>
           {/* Left & right stone cheek curbs */}
-          <mesh position={[curbOffset, -curbHeight * 0.5 + 0.11, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.26, curbHeight, s.stepLen * 1.3]} />
+          <mesh position={[curbOffset, -curbHeight * 0.5 + 0.12, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.26, curbHeight, s.stepLen * 1.12]} />
             <meshStandardMaterial color="#7b7076" roughness={0.9} />
           </mesh>
-          <mesh position={[-curbOffset, -curbHeight * 0.5 + 0.11, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.26, curbHeight, s.stepLen * 1.3]} />
+          <mesh position={[-curbOffset, -curbHeight * 0.5 + 0.12, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.26, curbHeight, s.stepLen * 1.12]} />
             <meshStandardMaterial color="#7b7076" roughness={0.9} />
           </mesh>
+          {/* Inazuma-inspired slate-stone retaining walls on steep mountain stairs */}
+          {isRetainingWallRoute && (
+            <>
+              <mesh position={[wallOffset, -0.58, 0]} castShadow receiveShadow>
+                <boxGeometry args={[0.22, 1.32, s.stepLen * 1.14]} />
+                <meshStandardMaterial color="#4a405c" roughness={0.92} />
+              </mesh>
+              <mesh position={[-wallOffset, -0.58, 0]} castShadow receiveShadow>
+                <boxGeometry args={[0.22, 1.32, s.stepLen * 1.14]} />
+                <meshStandardMaterial color="#4a405c" roughness={0.92} />
+              </mesh>
+            </>
+          )}
         </group>
       ))}
     </group>

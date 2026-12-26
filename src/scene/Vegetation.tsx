@@ -209,11 +209,29 @@ function minDistToPaths(x: number, z: number): number {
   return minD
 }
 
+const EXPANSION_CLEARINGS: Array<[number, number, number]> = [
+  [-32.0, 26.5, 5.4], // Sakura Village square
+  [-36.2, 23.5, 3.6], // Sakura Village cottage 1
+  [-34.5, 30.3, 3.4], // Sakura Village cottage 2
+  [-28.2, 23.9, 3.0], // Sakura Village tea stall
+  [30.2, 24.4, 3.0], // Harbor beacon
+  [34.4, 28.0, 3.8], // Harbor landing
+  [44.0, -2.5, 4.8], // Engineering Zen garden
+  [47.4, 0.1, 2.8], // Engineering waterwheel
+  [34.0, -28.0, 5.8], // AI Research Sanctuary
+  [-45.8, -19.4, 3.4], // Hidden Bamboo shrine
+  [-2.5, -47.2, 6.0], // Mountain Training dojo
+  [-2.5, -51.4, 3.4], // Mountain lookout
+]
+
 function isInsideAnyPlatform(x: number, z: number, marginScale = 1.04): boolean {
   for (const p of TEMPLE_PLATFORMS) {
     const dx = (x - p.x) / (p.rx * marginScale)
     const dz = (z - p.z) / (p.rz * marginScale)
     if (dx * dx + dz * dz < 1.0) return true
+  }
+  for (const [cx, cz, rad] of EXPANSION_CLEARINGS) {
+    if (Math.hypot(x - cx, z - cz) < rad * marginScale) return true
   }
   return false
 }
@@ -223,9 +241,7 @@ function isNearBridgeOrWaterfall(x: number, z: number, bridgePad = 4.2): boolean
     if (Math.hypot(x - b.x, z - b.z) < b.span * 0.5 + bridgePad * 0.55) return true
   }
   const upper = WATERFALL_LOCATIONS.upperEast
-  const lower = WATERFALL_LOCATIONS.lowerWest
   if (Math.hypot(x - upper.x, z - upper.z) < 2.8) return true
-  if (Math.hypot(x - lower.x, z - lower.z) < 3.0) return true
   return false
 }
 
@@ -475,6 +491,25 @@ export function Vegetation() {
       [3.6, -12.0, 2.8, 2],
       [10.8, -12.5, 3.2, 2],
       [-16.2, 6.2, 3.5, 2],
+      // Phase 18: Sakura Village groves & district focal sakura
+      [-38.8, 27.8, 4.4, 4],
+      [-39.2, 23.5, 3.8, 3],
+      [-30.0, 31.8, 3.8, 3],
+      [-27.5, 29.2, 3.8, 3],
+      [-32.5, 21.2, 3.6, 3],
+      // Engineering Garden, AI Observatory, Harbor & Mountain Dojo sakura accents
+      [48.0, -6.5, 3.6, 2],
+      [40.0, 2.2, 3.4, 2],
+      [29.5, -31.5, 3.8, 2],
+      [39.5, -26.5, 3.6, 2],
+      [28.5, 20.2, 3.4, 2],
+      [-10.5, -48.5, 3.8, 2],
+      [5.5, -48.0, 3.8, 2],
+      // Open-world central courtyard & garden accents
+      [-17.5, 1.5, 3.8, 2],
+      [-11.5, 11.5, 3.8, 2],
+      [-13.5, -16.5, 4.0, 2],
+      [13.5, -12.5, 3.8, 2],
     ]
 
     let seedCounter = 100
@@ -493,24 +528,33 @@ export function Vegetation() {
     }
 
     // 2. Crimson-red maple trees along cliffs and island edges
-    for (let i = 0; i < 280 && mapleList.length < 22; i++) {
+    for (let i = 0; i < 420 && mapleList.length < 34; i++) {
       const a = seededRandom(i * 5 + 11) * Math.PI * 2
-      const rx = Math.cos(a) * (18 + seededRandom(i * 5 + 12) * 11)
-      const rz = Math.sin(a) * (14 + seededRandom(i * 5 + 13) * 8)
+      const rx = Math.cos(a) * (18 + seededRandom(i * 5 + 12) * 26)
+      const rz = Math.sin(a) * (14 + seededRandom(i * 5 + 13) * 20)
       const y = getTerrainHeight(rx, rz)
       const slope = getSlope(rx, rz)
-      if (y < 1.2 || y > 13.5) continue
+      if (y < 1.2 || y > 14.5) continue
       if (slope < 0.25 && Math.hypot(rx / 28, rz / 21) < 0.65) continue
       if (rx > 16 && rz > -12 && rz < 0) continue
       tryAddTree(mapleList, rx, rz, 5000 + i * 3, 3.0, [0.76, 1.1])
     }
 
-    // 3. Tall green bamboo groves behind the eastern pavilion
+    // 3. Tall green bamboo groves behind the eastern pavilion & Hidden Bamboo Trail (NW)
     const eastern = TEMPLE_PLATFORMS.find((p) => p.id === 'eastern')!
     const bambooCenters: Array<[number, number, number]> = [
       [eastern.x + 5.8, eastern.z - 2.2, 28],
       [eastern.x + 4.8, eastern.z + 2.8, 22],
       [eastern.x + 2.2, eastern.z - 5.6, 20],
+      // Phase 18: Hidden Bamboo Trail corridor (NW)
+      [-36.5, -11.5, 26],
+      [-40.5, -15.2, 30],
+      [-44.2, -17.8, 28],
+      [-39.5, -21.8, 26],
+      [-47.5, -15.8, 24],
+      [-33.5, -21.5, 22],
+      [-43.5, -23.5, 24],
+      [-49.0, -19.5, 22],
     ]
     bambooCenters.forEach(([gx, gz, count], gIdx) => {
       for (let s = 0; s < count; s++) {
@@ -532,9 +576,9 @@ export function Vegetation() {
     })
 
     // 4. Dark-green pine trees (GLB models) on mountain slopes and open areas
-    for (let i = 0; i < 180 && pine1List.length + pine2List.length < 16; i++) {
-      const rx = (seededRandom(8000 + i * 3) - 0.5) * 56
-      const rz = -22 + seededRandom(8000 + i * 3 + 1) * 42
+    for (let i = 0; i < 480 && pine1List.length + pine2List.length < 36; i++) {
+      const rx = (seededRandom(8000 + i * 3) - 0.5) * 145
+      const rz = -56 + seededRandom(8000 + i * 3 + 1) * 102
       if (!isClearForTree(rx, rz)) continue
       const y = getTerrainHeight(rx, rz)
       if (y < 4.2) continue
@@ -554,9 +598,9 @@ export function Vegetation() {
     }
 
     // 5. Smaller bushes (GLB) and rocks (GLB)
-    for (let i = 0; i < 160 && bushList.length < 28; i++) {
-      const rx = (seededRandom(9100 + i * 3) - 0.5) * 56
-      const rz = (seededRandom(9100 + i * 3 + 1) - 0.5) * 46
+    for (let i = 0; i < 400 && bushList.length < 56; i++) {
+      const rx = (seededRandom(9100 + i * 3) - 0.5) * 144
+      const rz = (seededRandom(9100 + i * 3 + 1) - 0.5) * 116
       if (!isClearForGroundDetail(rx, rz, 0.55)) continue
       if (getSlope(rx, rz) > 1.1) continue
       bushList.push({
@@ -568,9 +612,9 @@ export function Vegetation() {
       })
     }
 
-    for (let i = 0; i < 140 && rock1List.length + rock2List.length < 26; i++) {
-      const rx = (seededRandom(9500 + i * 3) - 0.5) * 58
-      const rz = (seededRandom(9500 + i * 3 + 1) - 0.5) * 48
+    for (let i = 0; i < 340 && rock1List.length + rock2List.length < 50; i++) {
+      const rx = (seededRandom(9500 + i * 3) - 0.5) * 148
+      const rz = (seededRandom(9500 + i * 3 + 1) - 0.5) * 120
       const y = getTerrainHeight(rx, rz)
       if (y < 0.35) continue
       if (isInsideAnyPlatform(rx, rz, 1.03)) continue
@@ -587,9 +631,9 @@ export function Vegetation() {
     }
 
     // 6. Grass tufts and wildflowers filling open grassy terraces
-    for (let i = 0; i < 460 && grassList.length < 260; i++) {
-      const rx = (seededRandom(10000 + i * 3) - 0.5) * 54
-      const rz = (seededRandom(10000 + i * 3 + 1) - 0.5) * 44
+    for (let i = 0; i < 1400 && grassList.length < 680; i++) {
+      const rx = (seededRandom(10000 + i * 3) - 0.5) * 144
+      const rz = (seededRandom(10000 + i * 3 + 1) - 0.5) * 116
       if (!isClearForGroundDetail(rx, rz, 0.32)) continue
       if (getSlope(rx, rz) > 0.9) continue
       const y = getTerrainHeight(rx, rz)
@@ -601,7 +645,7 @@ export function Vegetation() {
         rotY: seededRandom(10200 + i) * Math.PI * 2,
         colorIdx: i % 3,
       })
-      if (i % 3 === 0 && flowerList.length < 105) {
+      if (i % 3 === 0 && flowerList.length < 240) {
         flowerList.push({
           x: rx + (seededRandom(10400 + i) - 0.5) * 0.7,
           y,
@@ -613,10 +657,10 @@ export function Vegetation() {
     }
 
     // 7. Drifting sakura petals
-    const petals = Array.from({ length: 120 }).map((_, i) => ({
-      x: (seededRandom(11000 + i * 6) - 0.5) * 48,
+    const petals = Array.from({ length: 240 }).map((_, i) => ({
+      x: (seededRandom(11000 + i * 6) - 0.5) * 130,
       y: 2 + seededRandom(11000 + i * 6 + 1) * 15,
-      z: (seededRandom(11000 + i * 6 + 2) - 0.5) * 42,
+      z: (seededRandom(11000 + i * 6 + 2) - 0.5) * 110,
       speed: 0.34 + seededRandom(11000 + i * 6 + 3) * 0.52,
       phase: seededRandom(11000 + i * 6 + 4) * Math.PI * 2,
       scale: 0.7 + seededRandom(11000 + i * 6 + 5) * 0.65,

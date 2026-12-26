@@ -39,7 +39,7 @@ function createStrataBumpTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas)
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(14, 14)
+  tex.repeat.set(24, 24)
   return tex
 }
 
@@ -106,10 +106,10 @@ export function IslandTerrain() {
   )
 
   const geometry = useMemo(() => {
-    const width = 80
-    const depth = 66
-    const segW = 220
-    const segD = 180
+    const width = 210
+    const depth = 176
+    const segW = 310
+    const segD = 260
 
     const geo = new THREE.PlaneGeometry(width, depth, segW, segD)
     geo.rotateX(-Math.PI / 2)
@@ -185,9 +185,9 @@ export function IslandTerrain() {
     const items: ShoreRockSpec[] = []
     const rockPalette = ['#39324d', '#49415e', '#2f2a40', '#584e6e']
 
-    for (let i = 0; i < 480 && items.length < 72; i++) {
-      const rx = (seededRandom(i * 4 + 1) - 0.5) * 66
-      const rz = (seededRandom(i * 4 + 2) - 0.5) * 54
+    for (let i = 0; i < 1100 && items.length < 150; i++) {
+      const rx = (seededRandom(i * 4 + 1) - 0.5) * 190
+      const rz = (seededRandom(i * 4 + 2) - 0.5) * 156
       const y = getTerrainHeight(rx, rz)
       if (y < -0.55 || y > 1.05) continue
       // Keep river mouth & SW landing clear
@@ -270,6 +270,11 @@ export function IslandTerrain() {
             position={[p.x, p.elevation + 0.06, p.z]}
             scale={[scaleX, 1, scaleZ]}
           >
+            {/* Deep stone retaining skirt so platform edges never float on slopes */}
+            <mesh position={[0, -0.78, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[radius + 0.36, radius + 0.68, 1.45, segments]} />
+              <meshStandardMaterial color="#4a405c" roughness={0.92} />
+            </mesh>
             {/* Outer stone curb */}
             <mesh position={[0, -0.08, 0]} castShadow receiveShadow>
               <cylinderGeometry args={[radius + 0.25, radius + 0.42, 0.34, segments]} />

@@ -2,15 +2,20 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { LandmarkId, TourPhase } from '../components/landmarks.ts'
+import { type NpcId, NPCS } from '../components/npcs.ts'
 import { PlayerAvatar } from './PlayerAvatar.tsx'
 import {
   BRIDGE_CROSSINGS,
   getPathFactor,
+  getRiverCenterX,
   getTerrainHeight,
+  smoothstep,
   TEMPLE_PLATFORMS,
+  WATERFALL_LOCATIONS,
 } from './terrainMath.ts'
 
 export type CameraMode = 'aerial' | 'third-person'
+export type OpeningPhase = 'flying' | 'welcome' | 'done'
 
 export interface TravelRequest {
   id: LandmarkId
@@ -23,37 +28,55 @@ interface PlayerControllerProps {
   isInteractionOpen: boolean
   onNearbyLandmarkChange: (id: LandmarkId | null) => void
   onInteract: (id: LandmarkId) => void
+  onNearbyNpcChange: (id: NpcId | null) => void
+  onInteractNpc: (id: NpcId) => void
   travelRequest: TravelRequest | null
   tourState: { phase: TourPhase; chapterId: LandmarkId; isPaused: boolean }
+  openingPhase: OpeningPhase
+  onOpeningFlightComplete: () => void
 }
 
-const AERIAL_CAM_POS = new THREE.Vector3(0, 34, 53)
-const AERIAL_LOOK_AT = new THREE.Vector3(0, 3.2, -2)
+const AERIAL_CAM_POS = new THREE.Vector3(0, 68, 108)
+const AERIAL_LOOK_AT = new THREE.Vector3(0, 3.5, -5)
 
-const INTRO_WIDE_CAM_POS = new THREE.Vector3(0, 38, 60)
-const INTRO_PLAZA_CAM_POS = new THREE.Vector3(4.2, 9.8, 6.0)
-const INTRO_PLAZA_LOOK_AT = new THREE.Vector3(-0.35, 7.6, -0.1)
+const INTRO_WIDE_CAM_POS = new THREE.Vector3(0, 72, 114)
+const INTRO_PLAZA_CAM_POS = new THREE.Vector3(1.2, 10.6, 8.2)
+const INTRO_PLAZA_LOOK_AT = new THREE.Vector3(-4.5, 8.4, -0.4)
+
+const OPENING_FLIGHT_DURATION = 6.5
+const OPENING_CAM_CURVE = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 74, 124),
+  new THREE.Vector3(32, 42, 74),
+  new THREE.Vector3(-30, 28, 52),
+  new THREE.Vector3(0, 30, 56),
+])
+const OPENING_LOOK_CURVE = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 4.0, -8.0),
+  new THREE.Vector3(8.0, 6.0, -4.0),
+  new THREE.Vector3(-8.0, 7.5, -6.0),
+  new THREE.Vector3(-2.0, 6.5, -6.0),
+])
 
 const CHAPTER_CAMERA_VIEWS: Record<
   LandmarkId,
   { camPos: [number, number, number]; lookAt: [number, number, number] }
 > = {
-  summit: { camPos: [2.8, 17.5, -4.5], lookAt: [-1.0, 15.0, -15.2] },
-  western: { camPos: [-8.2, 12.6, 1.4], lookAt: [-17.4, 10.2, -4.5] },
-  eastern: { camPos: [8.4, 12.2, 2.2], lookAt: [15.5, 9.5, -5.4] },
-  central: { camPos: [4.4, 10.4, 4.8], lookAt: [-1.8, 8.0, -1.4] },
-  southern: { camPos: [3.2, 8.6, 20.8], lookAt: [-2.4, 5.4, 11.4] },
+  summit: { camPos: [1.5, 19.0, -13.5], lookAt: [-3.5, 15.8, -26.2] },
+  western: { camPos: [-18.2, 13.8, 2.5], lookAt: [-28.8, 10.8, -4.5] },
+  eastern: { camPos: [14.8, 13.0, 3.2], lookAt: [23.0, 9.8, -5.4] },
+  central: { camPos: [3.4, 12.2, 8.2], lookAt: [-6.0, 8.8, -1.0] },
+  southern: { camPos: [2.4, 9.2, 32.2], lookAt: [-4.4, 5.4, 21.8] },
 }
 
 const LANDMARK_SPAWNS: Record<
   LandmarkId,
   { pos: [number, number, number]; rotY: number; camYaw: number }
 > = {
-  summit: { pos: [-1.0, 12.77, -11.4], rotY: Math.PI, camYaw: 0.0 },
-  western: { pos: [-13.4, 8.37, -3.5], rotY: -Math.PI * 0.58, camYaw: Math.PI * 0.42 },
-  eastern: { pos: [12.3, 7.57, -2.5], rotY: Math.PI * 0.74, camYaw: -Math.PI * 0.26 },
-  central: { pos: [-0.15, 6.37, 0.15], rotY: -2.35, camYaw: 0.45 },
-  southern: { pos: [-2.2, 3.57, 15.4], rotY: Math.PI + 0.12, camYaw: 0.12 },
+  summit: { pos: [-3.5, 13.57, -20.5], rotY: Math.PI, camYaw: 0.0 },
+  western: { pos: [-22.8, 8.77, -3.5], rotY: -Math.PI * 0.58, camYaw: Math.PI * 0.42 },
+  eastern: { pos: [18.2, 7.77, -2.2], rotY: Math.PI * 0.74, camYaw: -Math.PI * 0.26 },
+  central: { pos: [-2.4, 6.37, 2.6], rotY: -2.35, camYaw: 0.45 },
+  southern: { pos: [-4.2, 3.57, 26.8], rotY: Math.PI + 0.12, camYaw: 0.12 },
 }
 
 function isOnBridge(x: number, z: number): { onBridge: boolean; y: number } {
@@ -74,9 +97,23 @@ function isOnBridge(x: number, z: number): { onBridge: boolean; y: number } {
   return { onBridge: false, y: 0 }
 }
 
+function isOnHarborPier(x: number, z: number): { onPier: boolean; y: number } {
+  if (x >= 34.0 && x <= 37.2 && z >= 31.4 && z <= 40.8) {
+    if (z <= 34.1) {
+      const t = (z - 31.4) / (34.1 - 31.4)
+      return { onPier: true, y: 2.7 * (1 - t) + 0.76 * t }
+    }
+    return { onPier: true, y: 0.76 }
+  }
+  return { onPier: false, y: 0 }
+}
+
 function getWalkableHeight(x: number, z: number): number {
   const bridge = isOnBridge(x, z)
   if (bridge.onBridge) return bridge.y
+
+  const pier = isOnHarborPier(x, z)
+  if (pier.onPier) return pier.y
 
   for (const p of TEMPLE_PLATFORMS) {
     const dx = (x - p.x) / p.rx
@@ -91,14 +128,55 @@ function getWalkableHeight(x: number, z: number): number {
   return h + pathBoost
 }
 
-function canStandAt(x: number, z: number): boolean {
+function isOnPlatform(x: number, z: number): boolean {
+  for (const p of TEMPLE_PLATFORMS) {
+    const dx = (x - p.x) / p.rx
+    const dz = (z - p.z) / p.rz
+    if (dx * dx + dz * dz <= 0.92 * 0.92) return true
+  }
+  return false
+}
+
+function canStandAt(x: number, z: number, currentY?: number): boolean {
   if (isOnBridge(x, z).onBridge) return true
+  if (isOnHarborPier(x, z).onPier) return true
+  if (Math.abs(x) > 96 || Math.abs(z) > 80) return false
+
   const h = getTerrainHeight(x, z)
   if (h < 0.45) return false
 
-  // Keep character outside central pagoda pedestal & shrine interiors
-  const central = TEMPLE_PLATFORMS.find((p) => p.id === 'central')!
-  if (Math.hypot(x - central.x, z - central.z) < 1.55) return false
+  // Prevent walking into the winding central river channel off-bridge
+  if (z > -14.0 && z < 22.5) {
+    const riverHalfW = 1.85 + smoothstep(-8, 18, z) * 1.25
+    if (Math.abs(x - getRiverCenterX(z)) < riverHalfW) return false
+  }
+
+  // Keep player out of upper waterfall plunge zone
+  const upper = WATERFALL_LOCATIONS.upperEast
+  if (Math.hypot(x - upper.x, z - upper.z) < 2.1) return false
+
+  // Keep character outside all 5 building footprints so 360-degree promenades stay clean
+  for (const p of TEMPLE_PLATFORMS) {
+    const clearRadius =
+      p.id === 'central'
+        ? 2.45
+        : p.id === 'eastern'
+          ? 2.25
+          : p.id === 'western'
+            ? 2.35
+            : p.id === 'summit'
+              ? 2.45
+              : 2.5
+    const oz = p.id === 'summit' ? -0.55 : p.id === 'eastern' || p.id === 'southern' ? -0.15 : 0
+    const ox = p.id === 'western' ? -0.35 : p.id === 'eastern' ? 0.2 : p.id === 'southern' ? -0.2 : 0
+    if (Math.hypot(x - (p.x + ox), z - (p.z + oz)) < clearRadius) return false
+  }
+
+  // Prevent climbing sheer off-path cliff walls while keeping paths, stairs & platforms smooth
+  if (currentY !== undefined && getPathFactor(x, z) < 0.25 && !isOnPlatform(x, z)) {
+    const nextH = getWalkableHeight(x, z)
+    if (nextH - currentY > 1.25) return false
+  }
 
   return true
 }
@@ -126,18 +204,37 @@ function findNearbyLandmark(x: number, z: number): LandmarkId | null {
   return closestId
 }
 
+function findNearbyNpc(x: number, z: number): NpcId | null {
+  let closestId: NpcId | null = null
+  let bestDist = 3.8
+  for (const npc of NPCS) {
+    const d = Math.hypot(x - npc.x, z - npc.z)
+    if (d <= bestDist) {
+      bestDist = d
+      closestId = npc.id
+    }
+  }
+  return closestId
+}
+
 export function PlayerController({
   cameraMode,
   onCameraModeChange,
   isInteractionOpen,
   onNearbyLandmarkChange,
   onInteract,
+  onNearbyNpcChange,
+  onInteractNpc,
   travelRequest,
   tourState,
+  openingPhase,
+  onOpeningFlightComplete,
 }: PlayerControllerProps) {
   const { camera, gl } = useThree()
   const avatarGroupRef = useRef<THREE.Group>(null)
   const introElapsedRef = useRef(0)
+  const openingElapsedRef = useRef(0)
+  const openingCompletedRef = useRef(false)
 
   const central = TEMPLE_PLATFORMS.find((p) => p.id === 'central')!
   const posRef = useRef(
@@ -160,6 +257,7 @@ export function PlayerController({
 
   const keysRef = useRef<Record<string, boolean>>({})
   const nearbyRef = useRef<LandmarkId | null>(null)
+  const nearbyNpcRef = useRef<NpcId | null>(null)
   const [animState, setAnimState] = useState({
     isMoving: false,
     isSprinting: false,
@@ -177,14 +275,14 @@ export function PlayerController({
   }, [tourState.phase, camera])
 
   useEffect(() => {
-    if (isInteractionOpen || tourState.phase !== 'idle') {
+    if (isInteractionOpen || tourState.phase !== 'idle' || openingPhase !== 'done') {
       keysRef.current = {}
       isDraggingRef.current = false
       if (document.pointerLockElement === gl.domElement) {
         document.exitPointerLock()
       }
     }
-  }, [isInteractionOpen, tourState.phase, gl.domElement])
+  }, [isInteractionOpen, tourState.phase, openingPhase, gl.domElement])
 
   useEffect(() => {
     if (!travelRequest) return
@@ -205,11 +303,22 @@ export function PlayerController({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'KeyE' && !isInteractionOpen && tourState.phase === 'idle' && nearbyRef.current) {
-        onInteract(nearbyRef.current)
-        return
+      if (
+        e.code === 'KeyE' &&
+        !isInteractionOpen &&
+        tourState.phase === 'idle' &&
+        openingPhase === 'done'
+      ) {
+        if (nearbyRef.current) {
+          onInteract(nearbyRef.current)
+          return
+        }
+        if (nearbyNpcRef.current) {
+          onInteractNpc(nearbyNpcRef.current)
+          return
+        }
       }
-      if (isInteractionOpen || tourState.phase !== 'idle') return
+      if (isInteractionOpen || tourState.phase !== 'idle' || openingPhase !== 'done') return
 
       if (e.code === 'KeyV') {
         if (cameraMode === 'third-person' && document.pointerLockElement === gl.domElement) {
@@ -241,7 +350,7 @@ export function PlayerController({
     }
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0 || isInteractionOpen || tourState.phase !== 'idle') return
+      if (e.button !== 0 || isInteractionOpen || tourState.phase !== 'idle' || openingPhase !== 'done') return
       isDraggingRef.current = true
       lastPointerRef.current = { x: e.clientX, y: e.clientY }
 
@@ -261,7 +370,7 @@ export function PlayerController({
     }
 
     const onMouseMove = (e: MouseEvent) => {
-      if (isInteractionOpen || tourState.phase !== 'idle') return
+      if (isInteractionOpen || tourState.phase !== 'idle' || openingPhase !== 'done') return
       if (document.pointerLockElement === dom) {
         applyLookDelta(e.movementX, e.movementY)
       } else if (isDraggingRef.current) {
@@ -277,7 +386,7 @@ export function PlayerController({
     }
 
     const onWheel = (e: WheelEvent) => {
-      if (isInteractionOpen || tourState.phase !== 'idle') return
+      if (isInteractionOpen || tourState.phase !== 'idle' || openingPhase !== 'done') return
       if (cameraMode !== 'third-person') return
       camDistRef.current = Math.max(4.0, Math.min(15.5, camDistRef.current + e.deltaY * 0.006))
     }
@@ -297,12 +406,21 @@ export function PlayerController({
       window.removeEventListener('pointerup', onPointerUp)
       dom.removeEventListener('wheel', onWheel)
     }
-  }, [cameraMode, gl.domElement, isInteractionOpen, onCameraModeChange, onInteract, tourState.phase])
+  }, [
+    cameraMode,
+    gl.domElement,
+    isInteractionOpen,
+    onCameraModeChange,
+    onInteract,
+    onInteractNpc,
+    openingPhase,
+    tourState.phase,
+  ])
 
-  useFrame((_, rawDelta) => {
+  useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05)
     const keys = keysRef.current
-    const inputLocked = isInteractionOpen || tourState.phase !== 'idle'
+    const inputLocked = isInteractionOpen || tourState.phase !== 'idle' || openingPhase !== 'done'
 
     const forwardInput = inputLocked ? 0 : (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)
     const rightInput = inputLocked ? 0 : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)
@@ -331,12 +449,13 @@ export function PlayerController({
       const nextX = posRef.current.x + moveX * speed * dt
       const nextZ = posRef.current.z + moveZ * speed * dt
 
-      if (canStandAt(nextX, nextZ)) {
+      const curY = posRef.current.y
+      if (canStandAt(nextX, nextZ, curY)) {
         posRef.current.x = nextX
         posRef.current.z = nextZ
-      } else if (canStandAt(nextX, posRef.current.z)) {
+      } else if (canStandAt(nextX, posRef.current.z, curY)) {
         posRef.current.x = nextX
-      } else if (canStandAt(posRef.current.x, nextZ)) {
+      } else if (canStandAt(posRef.current.x, nextZ, curY)) {
         posRef.current.z = nextZ
       }
 
@@ -373,6 +492,12 @@ export function PlayerController({
       onNearbyLandmarkChange(nearby)
     }
 
+    const nearbyNpc = findNearbyNpc(posRef.current.x, posRef.current.z)
+    if (nearbyNpc !== nearbyNpcRef.current) {
+      nearbyNpcRef.current = nearbyNpc
+      onNearbyNpcChange(nearbyNpc)
+    }
+
     if (
       prevAnimRef.current.isMoving !== isMoving ||
       prevAnimRef.current.isSprinting !== isSprinting ||
@@ -383,8 +508,29 @@ export function PlayerController({
       setAnimState(next)
     }
 
-    // Smooth camera update (cinematic tour vs aerial vs third-person) without per-frame allocations
-    if (tourState.phase === 'intro') {
+    // Smooth camera update (opening flight vs cinematic tour vs aerial vs third-person) without per-frame allocations
+    if (openingPhase === 'flying') {
+      openingElapsedRef.current = Math.min(OPENING_FLIGHT_DURATION, openingElapsedRef.current + dt)
+      const p = openingElapsedRef.current / OPENING_FLIGHT_DURATION
+      const eased = p * p * (3 - 2 * p)
+      OPENING_CAM_CURVE.getPointAt(eased, tmpTourPos.current)
+      OPENING_LOOK_CURVE.getPointAt(eased, tmpTourLook.current)
+      camera.position.lerp(tmpTourPos.current, Math.min(1, dt * 4.5))
+      lookTargetRef.current.lerp(tmpTourLook.current, Math.min(1, dt * 4.5))
+      camera.lookAt(lookTargetRef.current)
+
+      if (openingElapsedRef.current >= OPENING_FLIGHT_DURATION && !openingCompletedRef.current) {
+        openingCompletedRef.current = true
+        onOpeningFlightComplete()
+      }
+    } else if (openingPhase === 'welcome') {
+      const t = state.clock.getElapsedTime()
+      tmpTourPos.current.set(Math.sin(t * 0.22) * 3.8, 26 + Math.cos(t * 0.18) * 0.8, 48)
+      tmpTourLook.current.set(0, 6.5, -6.0)
+      camera.position.lerp(tmpTourPos.current, Math.min(1, dt * 2.2))
+      lookTargetRef.current.lerp(tmpTourLook.current, Math.min(1, dt * 2.5))
+      camera.lookAt(lookTargetRef.current)
+    } else if (tourState.phase === 'intro') {
       if (!tourState.isPaused) {
         introElapsedRef.current = Math.min(6.0, introElapsedRef.current + dt)
       }

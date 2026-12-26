@@ -10,11 +10,16 @@ import {
   type TourPhase,
 } from './components/landmarks.ts'
 import { LandmarkPanel } from './components/LandmarkPanel.tsx'
+import { NpcDialoguePanel } from './components/NpcDialoguePanel.tsx'
+import { NpcStoryModal } from './components/NpcStoryModal.tsx'
+import { type NpcId, NPCS } from './components/npcs.ts'
+import { NPC_STORIES } from './components/npcStories.ts'
 import { RecruiterQuickView } from './components/RecruiterQuickView.tsx'
 import { TourOverlay } from './components/TourOverlay.tsx'
+import { WelcomeOverlay } from './components/WelcomeOverlay.tsx'
 import { AssetPreview } from './scene/AssetPreview.tsx'
 import { Experience } from './scene/Experience.tsx'
-import type { CameraMode, TravelRequest } from './scene/PlayerController.tsx'
+import type { CameraMode, OpeningPhase, TravelRequest } from './scene/PlayerController.tsx'
 
 const isAssetPreview =
   typeof window !== 'undefined' &&
@@ -24,11 +29,16 @@ const SHORTCUT_LANDMARKS: LandmarkId[] = ['summit', 'western', 'eastern', 'centr
 
 function App() {
   const [viewMode, setViewMode] = useState<'island' | 'recruiter'>('island')
+  const [openingPhase, setOpeningPhase] = useState<OpeningPhase>(() =>
+    isAssetPreview ? 'done' : 'flying',
+  )
   const [cameraMode, setCameraMode] = useState<CameraMode>('aerial')
   const [nearbyLandmark, setNearbyLandmark] = useState<LandmarkId | null>(null)
+  const [nearbyNpc, setNearbyNpc] = useState<NpcId | null>(null)
   const [selectedNavLandmark, setSelectedNavLandmark] = useState<LandmarkId | null>(null)
   const [travelRequest, setTravelRequest] = useState<TravelRequest | null>(null)
   const [activeLandmark, setActiveLandmark] = useState<LandmarkId | null>(null)
+  const [activeNpc, setActiveNpc] = useState<NpcId | null>(null)
   const [isClosingPanel, setIsClosingPanel] = useState(false)
 
   // Guided Tour state
@@ -36,9 +46,41 @@ function App() {
   const [tourChapterIndex, setTourChapterIndex] = useState(0)
   const [tourPaused, setTourPaused] = useState(false)
 
+  const handleOpeningFlightComplete = useCallback(() => {
+    setOpeningPhase((prev) => (prev === 'flying' ? 'welcome' : prev))
+  }, [])
+
+  const handleExploreIsland = useCallback(() => {
+    setOpeningPhase('done')
+    setCameraMode('aerial')
+    if (!audioManager.getStatus().isPlaying) {
+      void audioManager.startAfterInteraction('exploration')
+    }
+  }, [])
+
+  const handleSkipOpening = useCallback(() => {
+    setOpeningPhase('done')
+  }, [])
+
+  const handleOpenRecruiterFromWelcome = useCallback(() => {
+    setOpeningPhase('done')
+    setViewMode('recruiter')
+  }, [])
+
   const handleOpenLandmark = useCallback((id: LandmarkId) => {
     setIsClosingPanel(false)
+    setActiveNpc(null)
     setActiveLandmark(id)
+  }, [])
+
+  const handleOpenNpc = useCallback((id: NpcId) => {
+    setActiveLandmark(null)
+    setIsClosingPanel(false)
+    setActiveNpc(id)
+  }, [])
+
+  const handleCloseNpc = useCallback(() => {
+    setActiveNpc(null)
   }, [])
 
   const handleCloseLandmark = useCallback(() => {
@@ -135,6 +177,12 @@ function App() {
   useEffect(() => {
     if (isAssetPreview) return
     const onKeyDown = (e: KeyboardEvent) => {
+      if (openingPhase !== 'done') {
+        if (e.code === 'Escape') {
+          handleSkipOpening()
+        }
+        return
+      }
       if (tourPhase !== 'idle') {
         if (e.code === 'Escape') {
           handleExitTour()
@@ -144,6 +192,12 @@ function App() {
       if (activeLandmark) {
         if (e.code === 'Escape') {
           handleCloseLandmark()
+        }
+        return
+      }
+      if (activeNpc) {
+        if (e.code === 'Escape') {
+          handleCloseNpc()
         }
         return
       }
@@ -157,16 +211,23 @@ function App() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [
+    openingPhase,
     tourPhase,
     activeLandmark,
+    activeNpc,
     handleCloseLandmark,
+    handleCloseNpc,
     handleExitTour,
+    handleSkipOpening,
     handleTravelToLandmark,
   ])
 
   const highlightedLandmark = nearbyLandmark ?? selectedNavLandmark
   const nearbyInfo = nearbyLandmark ? LANDMARKS[nearbyLandmark] : null
+  const nearbyNpcInfo = nearbyNpc ? NPCS.find((n) => n.id === nearbyNpc) ?? null : null
   const activeInfo = activeLandmark ? LANDMARKS[activeLandmark] : null
+  const activeNpcInfo = activeNpc ? NPCS.find((n) => n.id === activeNpc) ?? null : null
+  const activeNpcStory = activeNpcInfo ? NPC_STORIES[activeNpcInfo.id] ?? null : null
   const currentChapterId = TOUR_CHAPTERS[tourChapterIndex] ?? 'summit'
 
   if (!isAssetPreview && viewMode === 'recruiter') {
@@ -184,16 +245,16 @@ function App() {
         shadows
         dpr={[1, 1.5]}
         camera={{
-          position: isAssetPreview ? [12, 8, 16] : [0, 34, 53],
+          position: isAssetPreview ? [12, 8, 16] : [0, 74, 124],
           fov: isAssetPreview ? 40 : 42,
           near: 0.5,
-          far: 400,
+          far: 450,
         }}
         onCreated={({ camera }) => {
           if (isAssetPreview) {
             camera.lookAt(0, 1.5, 1)
           } else {
-            camera.lookAt(0, 3.2, -2)
+            camera.lookAt(0, 4, -8)
           }
         }}
       >
@@ -203,18 +264,32 @@ function App() {
           <Experience
             cameraMode={cameraMode}
             onCameraModeChange={setCameraMode}
-            isInteractionOpen={Boolean(activeLandmark)}
+            isInteractionOpen={Boolean(activeLandmark || activeNpc)}
             onNearbyLandmarkChange={setNearbyLandmark}
             onInteract={handleOpenLandmark}
+            nearbyNpc={nearbyNpc}
+            onNearbyNpcChange={setNearbyNpc}
+            onInteractNpc={handleOpenNpc}
             travelRequest={travelRequest}
             tourState={{ phase: tourPhase, chapterId: currentChapterId, isPaused: tourPaused }}
+            openingPhase={openingPhase}
+            onOpeningFlightComplete={handleOpeningFlightComplete}
           />
         )}
       </Canvas>
 
-      {!isAssetPreview && <AudioControls />}
+      {!isAssetPreview && (
+        <WelcomeOverlay
+          phase={openingPhase}
+          onExploreIsland={handleExploreIsland}
+          onRecruiterQuickView={handleOpenRecruiterFromWelcome}
+          onSkipIntro={handleSkipOpening}
+        />
+      )}
 
-      {!isAssetPreview && tourPhase === 'idle' && (
+      {!isAssetPreview && openingPhase === 'done' && <AudioControls />}
+
+      {!isAssetPreview && openingPhase === 'done' && tourPhase === 'idle' && (
         <IslandNav
           selectedLandmark={highlightedLandmark}
           cameraMode={cameraMode}
@@ -225,7 +300,7 @@ function App() {
         />
       )}
 
-      {!isAssetPreview && tourPhase === 'idle' && nearbyInfo && !activeInfo && (
+      {!isAssetPreview && openingPhase === 'done' && tourPhase === 'idle' && nearbyInfo && !activeInfo && (
         <div className="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2 px-4">
           <button
             type="button"
@@ -243,6 +318,32 @@ function App() {
         </div>
       )}
 
+      {!isAssetPreview &&
+        openingPhase === 'done' &&
+        tourPhase === 'idle' &&
+        !nearbyInfo &&
+        nearbyNpcInfo &&
+        !activeInfo &&
+        !activeNpcInfo && (
+          <div className="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2 px-4">
+            <button
+              type="button"
+              onClick={() => handleOpenNpc(nearbyNpcInfo.id)}
+              className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#eab664]/50 bg-[#140e24]/85 px-4 py-2 text-xs text-[#f6ede3] shadow-lg backdrop-blur-md transition hover:bg-[#23183d] sm:text-sm"
+            >
+              <span className="rounded bg-[#eab664] px-1.5 py-0.5 text-xs font-bold text-[#140e24]">
+                E
+              </span>
+              <span className="whitespace-nowrap">
+                Press E to talk ·{' '}
+                <strong className="font-semibold text-[#ffe0a3]">
+                  {nearbyNpcInfo.name} ({nearbyNpcInfo.districtName})
+                </strong>
+              </span>
+            </button>
+          </div>
+        )}
+
       {!isAssetPreview && activeInfo && (
         <LandmarkPanel
           landmark={activeInfo}
@@ -250,6 +351,22 @@ function App() {
           onClose={tourPhase === 'idle' ? handleCloseLandmark : handleExitTour}
         />
       )}
+
+      {!isAssetPreview &&
+        activeNpcInfo &&
+        (activeNpcStory ? (
+          <NpcStoryModal
+            npc={activeNpcInfo}
+            story={activeNpcStory}
+            onClose={handleCloseNpc}
+            onOpenRecruiterQuickView={() => {
+              handleCloseNpc()
+              setViewMode('recruiter')
+            }}
+          />
+        ) : (
+          <NpcDialoguePanel npc={activeNpcInfo} onClose={handleCloseNpc} />
+        ))}
 
       {!isAssetPreview && (
         <TourOverlay
@@ -264,7 +381,7 @@ function App() {
         />
       )}
 
-      {!isAssetPreview && tourPhase === 'idle' && (
+      {!isAssetPreview && openingPhase === 'done' && tourPhase === 'idle' && (
         <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-full border border-white/15 bg-[#1a1230]/75 px-3.5 py-1.5 text-xs text-[#f6eadf] backdrop-blur-md">
           <span>Click Scene Mouse-Look · WASD Move · Wheel Zoom · Shift Sprint · Space Jump</span>
           <button
