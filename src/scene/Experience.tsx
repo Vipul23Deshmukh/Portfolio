@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import type { ArcheryHudState } from '../components/archeryTypes.ts'
 import type { LandmarkId, TourPhase } from '../components/landmarks.ts'
 import type { NpcId } from '../components/npcs.ts'
 import { DistantMountains } from './DistantMountains.tsx'
@@ -14,6 +15,7 @@ import {
   PlayerController,
   type TravelRequest,
 } from './PlayerController.tsx'
+import { SeasideArchery } from './SeasideArchery.tsx'
 import { SkyBackdrop } from './SkyBackdrop.tsx'
 import { Vegetation } from './Vegetation.tsx'
 import { WaterSystem } from './WaterSystem.tsx'
@@ -27,6 +29,11 @@ interface ExperienceProps {
   nearbyNpc: NpcId | null
   onNearbyNpcChange: (id: NpcId | null) => void
   onInteractNpc: (id: NpcId) => void
+  isArcheryActive: boolean
+  archeryRestartSeq: number
+  onArcheryHudChange: (hud: ArcheryHudState) => void
+  onNearbyArcheryChange: (nearby: boolean) => void
+  onStartArchery: () => void
   travelRequest: TravelRequest | null
   tourState: { phase: TourPhase; chapterId: LandmarkId; isPaused: boolean }
   openingPhase: OpeningPhase
@@ -42,6 +49,11 @@ export function Experience({
   nearbyNpc,
   onNearbyNpcChange,
   onInteractNpc,
+  isArcheryActive,
+  archeryRestartSeq,
+  onArcheryHudChange,
+  onNearbyArcheryChange,
+  onStartArchery,
   travelRequest,
   tourState,
   openingPhase,
@@ -50,12 +62,12 @@ export function Experience({
   return (
     <>
       <color attach="background" args={['#b882a8']} />
-      <fog attach="fog" args={['#dfa3c2', 135, 340]} />
+      <fog attach="fog" args={['#dfa3c2', 110, 295]} />
 
       <SkyBackdrop />
 
       {/* Warm peach-pink sunset & lavender ambient lighting */}
-      <hemisphereLight args={['#ffd8c2', '#263e54', 0.98]} />
+      <hemisphereLight args={['#ffd8c2', '#263e54', 1.02]} />
 
       <directionalLight
         position={[-34, 36, 24]}
@@ -97,6 +109,11 @@ export function Experience({
         <Vegetation />
       </Suspense>
       <EnvironmentalPolish />
+      <SeasideArchery
+        isActive={isArcheryActive}
+        restartSeq={archeryRestartSeq}
+        onHudChange={onArcheryHudChange}
+      />
       <PlayerController
         cameraMode={cameraMode}
         onCameraModeChange={onCameraModeChange}
@@ -105,6 +122,9 @@ export function Experience({
         onInteract={onInteract}
         onNearbyNpcChange={onNearbyNpcChange}
         onInteractNpc={onInteractNpc}
+        isArcheryActive={isArcheryActive}
+        onNearbyArcheryChange={onNearbyArcheryChange}
+        onStartArchery={onStartArchery}
         travelRequest={travelRequest}
         tourState={tourState}
         openingPhase={openingPhase}

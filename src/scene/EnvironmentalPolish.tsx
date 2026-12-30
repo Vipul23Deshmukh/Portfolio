@@ -42,17 +42,6 @@ function PathStoneLantern({
           roughness={0.22}
         />
       </mesh>
-      {/* Soft warm halo */}
-      <mesh position={[0, 1.2, 0]}>
-        <sphereGeometry args={[0.52, 10, 10]} />
-        <meshBasicMaterial
-          color="#ffc46b"
-          transparent
-          opacity={0.32}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-        />
-      </mesh>
       {/* Pagoda cap */}
       <mesh position={[0, 1.52, 0]}>
         <coneGeometry args={[0.45, 0.36, 6]} />
@@ -66,6 +55,8 @@ export function EnvironmentalPolish() {
   const fireflyRef = useRef<THREE.InstancedMesh>(null)
   const sprayRef = useRef<THREE.InstancedMesh>(null)
   const moteRef = useRef<THREE.InstancedMesh>(null)
+  const lanternHaloRef = useRef<THREE.InstancedMesh>(null)
+  const lanternHaloMatRef = useRef<THREE.MeshBasicMaterial>(null)
 
   // Curated stone lanterns along bridges, staircases, and paths
   const lanternCoords = useMemo<Array<[number, number, number]>>(() => {
@@ -212,6 +203,18 @@ export function EnvironmentalPolish() {
   const dummy = useMemo(() => new THREE.Object3D(), [])
 
   useEffect(() => {
+    if (!lanternHaloRef.current) return
+    lanternCoords.forEach(([lx, ly, lz], i) => {
+      dummy.position.set(lx, ly + 1.2 * 1.12, lz)
+      dummy.rotation.set(0, 0, 0)
+      dummy.scale.setScalar(1.12)
+      dummy.updateMatrix()
+      lanternHaloRef.current!.setMatrixAt(i, dummy.matrix)
+    })
+    lanternHaloRef.current.instanceMatrix.needsUpdate = true
+  }, [lanternCoords, dummy])
+
+  useEffect(() => {
     if (!fireflyRef.current) return
     const c1 = new THREE.Color('#ffe985')
     const c2 = new THREE.Color('#d4ff8a')
@@ -268,11 +271,15 @@ export function EnvironmentalPolish() {
           m.y + Math.cos(t * 0.32 + m.phase) * 0.5,
           m.z + Math.sin(t * 0.2 + m.phase * 1.4) * 0.8,
         )
-        dummy.scale.setScalar(0.085)
+        dummy.scale.setScalar(0.075 + Math.sin(t * 1.3 + m.phase) * 0.025)
         dummy.updateMatrix()
         moteRef.current.setMatrixAt(i, dummy.matrix)
       }
       moteRef.current.instanceMatrix.needsUpdate = true
+    }
+
+    if (lanternHaloMatRef.current) {
+      lanternHaloMatRef.current.opacity = 0.29 + Math.sin(t * 1.6) * 0.05
     }
   })
 
@@ -282,6 +289,19 @@ export function EnvironmentalPolish() {
       {lanternCoords.map((pos, idx) => (
         <PathStoneLantern key={idx} position={pos} />
       ))}
+
+      {/* Instanced soft warm lantern halos */}
+      <instancedMesh ref={lanternHaloRef} args={[undefined, undefined, lanternCoords.length]}>
+        <sphereGeometry args={[0.52, 10, 10]} />
+        <meshBasicMaterial
+          ref={lanternHaloMatRef}
+          color="#ffc46b"
+          transparent
+          opacity={0.32}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </instancedMesh>
 
       {/* Subtle glowing fireflies */}
       <instancedMesh ref={fireflyRef} args={[undefined, undefined, fireflies.length]}>

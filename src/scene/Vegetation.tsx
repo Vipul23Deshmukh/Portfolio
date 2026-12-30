@@ -865,29 +865,35 @@ export function Vegetation() {
     const t = clock.getElapsedTime()
 
     if (sakuraCanopyRef.current) {
-      sakuraCanopyRef.current.rotation.z = Math.sin(t * 0.7) * 0.006
-      sakuraCanopyRef.current.rotation.x = Math.cos(t * 0.55) * 0.004
+      sakuraCanopyRef.current.position.x = Math.sin(t * 0.72) * 0.045
+      sakuraCanopyRef.current.position.z = Math.cos(t * 0.56) * 0.03
     }
     if (mapleCanopyRef.current) {
-      mapleCanopyRef.current.rotation.z = Math.cos(t * 0.8) * 0.007
-      mapleCanopyRef.current.rotation.x = Math.sin(t * 0.6) * 0.004
+      mapleCanopyRef.current.position.x = Math.cos(t * 0.8) * 0.045
+      mapleCanopyRef.current.position.z = Math.sin(t * 0.6) * 0.03
+    }
+    if (bambooCulmRef.current) {
+      bambooCulmRef.current.position.x = Math.sin(t * 1.05) * 0.025
     }
     if (bambooLeafRef.current) {
-      bambooLeafRef.current.rotation.z = Math.sin(t * 1.1) * 0.01
+      bambooLeafRef.current.position.x = Math.sin(t * 1.05) * 0.045
+      bambooLeafRef.current.position.z = Math.cos(t * 0.82) * 0.025
     }
     if (grassRef.current) {
-      grassRef.current.rotation.z = Math.sin(t * 1.4) * 0.004
+      grassRef.current.position.x = Math.sin(t * 1.4) * 0.02
     }
     if (flowerRef.current) {
-      flowerRef.current.rotation.z = Math.cos(t * 1.3) * 0.004
+      flowerRef.current.position.x = Math.cos(t * 1.3) * 0.018
     }
 
     if (!petalsRef.current) return
     for (let i = 0; i < petalData.length; i++) {
       const p = petalData[i]
       const y = ((p.y - t * p.speed) % 15 + 15) % 15 + 1.0
-      const x = ((p.x + t * 0.45 + Math.sin(t * 0.85 + p.phase) * 1.6 + 24) % 48) - 24
-      const z = ((p.z + t * 0.25 + Math.cos(t * 0.65 + p.phase) * 1.3 + 21) % 42) - 21
+      const baseX = ((p.x + t * 0.42 + 36) % 72 + 72) % 72 - 36
+      const baseZ = ((p.z + t * 0.24 + 30) % 60 + 60) % 60 - 30
+      const x = baseX + Math.sin(t * 0.85 + p.phase) * 1.45
+      const z = baseZ + Math.cos(t * 0.65 + p.phase) * 1.15
       petalDummy.position.set(x, y, z)
       petalDummy.rotation.set(
         t * 1.2 + p.phase,
