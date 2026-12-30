@@ -96,6 +96,7 @@ function App() {
   const handleStartArchery = useCallback(() => {
     if (activeNpc || activeLandmark || isClosingPanel || tourPhase !== 'idle') return
     setCameraMode('third-person')
+    setArcheryHud({ ...INITIAL_ARCHERY_HUD, phase: 'playing' })
     setIsArcheryActive(true)
   }, [activeNpc, activeLandmark, isClosingPanel, tourPhase])
 
@@ -107,6 +108,7 @@ function App() {
   }, [])
 
   const handleRestartArchery = useCallback(() => {
+    setArcheryHud({ ...INITIAL_ARCHERY_HUD, phase: 'playing' })
     setArcheryRestartSeq((s) => s + 1)
   }, [])
 
