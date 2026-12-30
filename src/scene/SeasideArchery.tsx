@@ -254,6 +254,14 @@ export function SeasideArchery({ isActive, restartSeq, onHudChange }: SeasideArc
   const [renderTargets, setRenderTargets] = useState<TargetState[]>(() =>
     buildStageTargets(1, baseY),
   )
+  const resetKey = `${isActive}-${restartSeq}`
+  const [prevResetKey, setPrevResetKey] = useState(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (isActive) {
+      setRenderTargets(buildStageTargets(1, baseY))
+    }
+  }
 
   const targetsRef = useRef<TargetState[]>(buildStageTargets(1, baseY))
   const targetGroupRefs = useRef<Array<THREE.Group | null>>([])
@@ -316,7 +324,8 @@ export function SeasideArchery({ isActive, restartSeq, onHudChange }: SeasideArc
     [isActive, onHudChange],
   )
 
-  const resetChallenge = useCallback(() => {
+  useEffect(() => {
+    if (!isActive) return
     stageRef.current = 1
     stageHitsRef.current = 0
     scoreRef.current = 0
@@ -326,22 +335,10 @@ export function SeasideArchery({ isActive, restartSeq, onHudChange }: SeasideArc
     stageClockRef.current = 0
     aimYawRef.current = 0
     aimPitchRef.current = 0.06
-
-    const fresh = buildStageTargets(1, baseY)
-    targetsRef.current = fresh
-    setRenderTargets(fresh)
-
+    targetsRef.current = buildStageTargets(1, baseY)
     for (const a of arrowsRef.current) a.active = false
     for (const b of burstsRef.current) b.active = false
-
-    publishHud(null, null)
-  }, [baseY, publishHud])
-
-  useEffect(() => {
-    if (isActive) {
-      resetChallenge()
-    }
-  }, [isActive, restartSeq, resetChallenge])
+  }, [baseY, isActive, restartSeq])
 
   const shootArrow = useCallback(() => {
     if (!isActive || completedRef.current) return
