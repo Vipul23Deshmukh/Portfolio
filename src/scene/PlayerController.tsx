@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { LandmarkId, TourPhase } from '../components/landmarks.ts'
 import { type NpcId, NPCS } from '../components/npcs.ts'
+import { ARCHERY_RANGE_ORIGIN } from '../components/archeryTypes.ts'
 import { PlayerAvatar } from './PlayerAvatar.tsx'
 import {
   BRIDGE_CROSSINGS,
@@ -30,6 +31,9 @@ interface PlayerControllerProps {
   onInteract: (id: LandmarkId) => void
   onNearbyNpcChange: (id: NpcId | null) => void
   onInteractNpc: (id: NpcId) => void
+  isArcheryActive?: boolean
+  onNearbyArcheryChange?: (nearby: boolean) => void
+  onStartArchery?: () => void
   travelRequest: TravelRequest | null
   tourState: { phase: TourPhase; chapterId: LandmarkId; isPaused: boolean }
   openingPhase: OpeningPhase
@@ -188,6 +192,59 @@ function shortestAngleDiff(from: number, to: number): number {
   return diff
 }
 
+function isInsideBuildingVolume(x: number, y: number, z: number): boolean {
+  for (const p of TEMPLE_PLATFORMS) {
+    if (y > p.elevation + 3.6) continue
+    const clearRadius =
+      (p.id === 'central'
+        ? 2.45
+        : p.id === 'eastern'
+          ? 2.25
+          : p.id === 'western'
+            ? 2.35
+            : p.id === 'summit'
+              ? 2.45
+              : 2.5) + 0.35
+    const oz = p.id === 'summit' ? -0.55 : p.id === 'eastern' || p.id === 'southern' ? -0.15 : 0
+    const ox = p.id === 'western' ? -0.35 : p.id === 'eastern' ? 0.2 : p.id === 'southern' ? -0.2 : 0
+    if (Math.hypot(x - (p.x + ox), z - (p.z + oz)) < clearRadius) {
+      return true
+    }
+  }
+  return false
+}
+
+function computeClearCameraDistance(
+  originX: number,
+  originY: number,
+  originZ: number,
+  dirX: number,
+  dirY: number,
+  dirZ: number,
+  desiredDist: number,
+): number {
+  const steps = 6
+  const minDist = 2.4
+  let clearDist = desiredDist
+
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps
+    const d = desiredDist * t
+    if (d < minDist) continue
+    const sx = originX + dirX * d
+    const sy = originY + dirY * d
+    const sz = originZ + dirZ * d
+
+    const minGround = Math.max(0.45, getWalkableHeight(sx, sz) + 0.72)
+    if (sy < minGround || isInsideBuildingVolume(sx, sy, sz)) {
+      clearDist = Math.max(minDist, desiredDist * ((i - 1) / steps))
+      break
+    }
+  }
+
+  return clearDist
+}
+
 function findNearbyLandmark(x: number, z: number): LandmarkId | null {
   let closestId: LandmarkId | null = null
   let bestScore = Infinity
@@ -206,7 +263,7 @@ function findNearbyLandmark(x: number, z: number): LandmarkId | null {
 
 function findNearbyNpc(x: number, z: number): NpcId | null {
   let closestId: NpcId | null = null
-  let bestDist = 3.8
+  let bestDist = 4.6
   for (const npc of NPCS) {
     const d = Math.hypot(x - npc.x, z - npc.z)
     if (d <= bestDist) {
@@ -225,6 +282,9 @@ export function PlayerController({
   onInteract,
   onNearbyNpcChange,
   onInteractNpc,
+  isArcheryActive = false,
+  onNearbyArcheryChange,
+  onStartArchery,
   travelRequest,
   tourState,
   openingPhase,
@@ -240,6 +300,8 @@ export function PlayerController({
   const posRef = useRef(
     new THREE.Vector3(central.x + 1.85, central.elevation + 0.17, central.z + 1.65),
   )
+  const velXRef = useRef(0)
+  const velZRef = useRef(0)
   const velYRef = useRef(0)
   const groundedRef = useRef(true)
   const rotYRef = useRef(-0.28)
@@ -247,6 +309,11 @@ export function PlayerController({
   const camYawRef = useRef(0.18)
   const camPitchRef = useRef(0.36)
   const camDistRef = useRef(8.2)
+  const targetCamYawRef = useRef(0.18)
+  const targetCamPitchRef = useRef(0.36)
+  const targetCamDistRef = useRef(8.2)
+  const effectiveCamDistRef = useRef(8.2)
+  const camTargetYRef = useRef(central.elevation + 0.17)
   const lookTargetRef = useRef(new THREE.Vector3().copy(AERIAL_LOOK_AT))
   const isDraggingRef = useRef(false)
   const lastPointerRef = useRef({ x: 0, y: 0 })
@@ -258,6 +325,7 @@ export function PlayerController({
   const keysRef = useRef<Record<string, boolean>>({})
   const nearbyRef = useRef<LandmarkId | null>(null)
   const nearbyNpcRef = useRef<NpcId | null>(null)
+  const nearbyArcheryRef = useRef(false)
   const [animState, setAnimState] = useState({
     isMoving: false,
     isSprinting: false,
@@ -288,11 +356,16 @@ export function PlayerController({
     if (!travelRequest) return
     const spawn = LANDMARK_SPAWNS[travelRequest.id]
     posRef.current.set(spawn.pos[0], spawn.pos[1], spawn.pos[2])
+    velXRef.current = 0
+    velZRef.current = 0
     velYRef.current = 0
     groundedRef.current = true
     rotYRef.current = spawn.rotY
     camYawRef.current = spawn.camYaw
+    targetCamYawRef.current = spawn.camYaw
     camPitchRef.current = 0.34
+    targetCamPitchRef.current = 0.34
+    camTargetYRef.current = spawn.pos[1]
     if (avatarGroupRef.current) {
       avatarGroupRef.current.position.copy(posRef.current)
       avatarGroupRef.current.rotation.y = rotYRef.current
@@ -305,6 +378,7 @@ export function PlayerController({
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.code === 'KeyE' &&
+        !e.repeat &&
         !isInteractionOpen &&
         tourState.phase === 'idle' &&
         openingPhase === 'done'
@@ -315,6 +389,10 @@ export function PlayerController({
         }
         if (nearbyNpcRef.current) {
           onInteractNpc(nearbyNpcRef.current)
+          return
+        }
+        if (nearbyArcheryRef.current) {
+          onStartArchery?.()
           return
         }
       }
@@ -345,8 +423,11 @@ export function PlayerController({
 
     const dom = gl.domElement
     const applyLookDelta = (dx: number, dy: number) => {
-      camYawRef.current -= dx * 0.0042
-      camPitchRef.current = Math.max(-0.12, Math.min(1.12, camPitchRef.current + dy * 0.0036))
+      targetCamYawRef.current -= dx * 0.0042
+      targetCamPitchRef.current = Math.max(
+        -0.12,
+        Math.min(1.12, targetCamPitchRef.current + dy * 0.0036),
+      )
     }
 
     const onPointerDown = (e: PointerEvent) => {
@@ -388,7 +469,10 @@ export function PlayerController({
     const onWheel = (e: WheelEvent) => {
       if (isInteractionOpen || tourState.phase !== 'idle' || openingPhase !== 'done') return
       if (cameraMode !== 'third-person') return
-      camDistRef.current = Math.max(4.0, Math.min(15.5, camDistRef.current + e.deltaY * 0.006))
+      targetCamDistRef.current = Math.max(
+        4.0,
+        Math.min(15.5, targetCamDistRef.current + e.deltaY * 0.006),
+      )
     }
 
     window.addEventListener('keydown', onKeyDown)
@@ -413,6 +497,7 @@ export function PlayerController({
     onCameraModeChange,
     onInteract,
     onInteractNpc,
+    onStartArchery,
     openingPhase,
     tourState.phase,
   ])
@@ -427,7 +512,9 @@ export function PlayerController({
     const isMoving = forwardInput !== 0 || rightInput !== 0
     const isSprinting = !inputLocked && Boolean(keys.ShiftLeft || keys.ShiftRight) && isMoving
 
-    // Movement relative to camera yaw
+    // Smooth character acceleration, deceleration, and turning relative to camera yaw
+    let targetVx = 0
+    let targetVz = 0
     if (isMoving) {
       const sinY = Math.sin(camYawRef.current)
       const cosY = Math.cos(camYawRef.current)
@@ -446,21 +533,37 @@ export function PlayerController({
       }
 
       const speed = isSprinting ? 9.0 : 5.2
-      const nextX = posRef.current.x + moveX * speed * dt
-      const nextZ = posRef.current.z + moveZ * speed * dt
+      targetVx = moveX * speed
+      targetVz = moveZ * speed
 
+      const targetRot = Math.atan2(moveX, moveZ)
+      rotYRef.current += shortestAngleDiff(rotYRef.current, targetRot) * (1 - Math.exp(-14 * dt))
+    }
+
+    const velSmooth = 1 - Math.exp(-(isMoving ? 15 : 13) * dt)
+    velXRef.current += (targetVx - velXRef.current) * velSmooth
+    velZRef.current += (targetVz - velZRef.current) * velSmooth
+
+    if (Math.abs(velXRef.current) > 0.01 || Math.abs(velZRef.current) > 0.01) {
+      const nextX = posRef.current.x + velXRef.current * dt
+      const nextZ = posRef.current.z + velZRef.current * dt
       const curY = posRef.current.y
+
       if (canStandAt(nextX, nextZ, curY)) {
         posRef.current.x = nextX
         posRef.current.z = nextZ
-      } else if (canStandAt(nextX, posRef.current.z, curY)) {
-        posRef.current.x = nextX
-      } else if (canStandAt(posRef.current.x, nextZ, curY)) {
-        posRef.current.z = nextZ
+      } else {
+        if (canStandAt(nextX, posRef.current.z, curY)) {
+          posRef.current.x = nextX
+        } else {
+          velXRef.current = 0
+        }
+        if (canStandAt(posRef.current.x, nextZ, curY)) {
+          posRef.current.z = nextZ
+        } else {
+          velZRef.current = 0
+        }
       }
-
-      const targetRot = Math.atan2(moveX, moveZ)
-      rotYRef.current += shortestAngleDiff(rotYRef.current, targetRot) * Math.min(1, dt * 12)
     }
 
     // Jump & gravity
@@ -482,8 +585,17 @@ export function PlayerController({
     }
 
     if (avatarGroupRef.current) {
-      avatarGroupRef.current.position.copy(posRef.current)
-      avatarGroupRef.current.rotation.y = rotYRef.current
+      if (isArcheryActive) {
+        avatarGroupRef.current.position.set(
+          ARCHERY_RANGE_ORIGIN.x,
+          ARCHERY_RANGE_ORIGIN.y + 0.06,
+          ARCHERY_RANGE_ORIGIN.z,
+        )
+        avatarGroupRef.current.rotation.y = 0
+      } else {
+        avatarGroupRef.current.position.copy(posRef.current)
+        avatarGroupRef.current.rotation.y = rotYRef.current
+      }
     }
 
     const nearby = findNearbyLandmark(posRef.current.x, posRef.current.z)
@@ -498,12 +610,23 @@ export function PlayerController({
       onNearbyNpcChange(nearbyNpc)
     }
 
+    const nearArchery =
+      Math.hypot(
+        posRef.current.x - ARCHERY_RANGE_ORIGIN.x,
+        posRef.current.z - ARCHERY_RANGE_ORIGIN.z,
+      ) <= 4.4
+    if (nearArchery !== nearbyArcheryRef.current) {
+      nearbyArcheryRef.current = nearArchery
+      onNearbyArcheryChange?.(nearArchery)
+    }
+
+    const animMoving = isMoving || Math.hypot(velXRef.current, velZRef.current) > 0.35
     if (
-      prevAnimRef.current.isMoving !== isMoving ||
+      prevAnimRef.current.isMoving !== animMoving ||
       prevAnimRef.current.isSprinting !== isSprinting ||
       prevAnimRef.current.isGrounded !== groundedRef.current
     ) {
-      const next = { isMoving, isSprinting, isGrounded: groundedRef.current }
+      const next = { isMoving: animMoving, isSprinting, isGrounded: groundedRef.current }
       prevAnimRef.current = next
       setAnimState(next)
     }
@@ -548,25 +671,53 @@ export function PlayerController({
       camera.position.lerp(tmpTourPos.current, Math.min(1, dt * 2.4))
       lookTargetRef.current.lerp(tmpTourLook.current, Math.min(1, dt * 2.8))
       camera.lookAt(lookTargetRef.current)
-    } else {
-      const lerpFactor = Math.min(1, dt * 6.5)
+    } else if (!isArcheryActive) {
+      const lookSmooth = 1 - Math.exp(-24 * dt)
+      camYawRef.current += (targetCamYawRef.current - camYawRef.current) * lookSmooth
+      camPitchRef.current += (targetCamPitchRef.current - camPitchRef.current) * lookSmooth
+      camDistRef.current += (targetCamDistRef.current - camDistRef.current) * (1 - Math.exp(-12 * dt))
+
       if (cameraMode === 'aerial') {
-        camera.position.lerp(AERIAL_CAM_POS, lerpFactor)
-        lookTargetRef.current.lerp(AERIAL_LOOK_AT, lerpFactor)
+        const aerialSmooth = 1 - Math.exp(-6.5 * dt)
+        camera.position.lerp(AERIAL_CAM_POS, aerialSmooth)
+        lookTargetRef.current.lerp(AERIAL_LOOK_AT, aerialSmooth)
         camera.lookAt(lookTargetRef.current)
       } else {
-        const dist = camDistRef.current
-        const horiz = Math.cos(camPitchRef.current) * dist
-        const vert = Math.sin(camPitchRef.current) * dist
-        const desiredX = posRef.current.x + Math.sin(camYawRef.current) * horiz
-        const desiredZ = posRef.current.z + Math.cos(camYawRef.current) * horiz
-        const minCamGround = Math.max(0.5, getWalkableHeight(desiredX, desiredZ) + 0.95)
-        const desiredY = Math.max(minCamGround, posRef.current.y + 1.6 + vert)
+        camTargetYRef.current += (posRef.current.y - camTargetYRef.current) * (1 - Math.exp(-14 * dt))
+
+        const originX = posRef.current.x
+        const originY = camTargetYRef.current + 1.5
+        const originZ = posRef.current.z
+
+        const cosPitch = Math.cos(camPitchRef.current)
+        const dirX = Math.sin(camYawRef.current) * cosPitch
+        const dirY = Math.sin(camPitchRef.current)
+        const dirZ = Math.cos(camYawRef.current) * cosPitch
+
+        const clearDist = computeClearCameraDistance(
+          originX,
+          originY,
+          originZ,
+          dirX,
+          dirY,
+          dirZ,
+          camDistRef.current,
+        )
+        const distAlpha =
+          clearDist < effectiveCamDistRef.current
+            ? 1 - Math.exp(-16 * dt)
+            : 1 - Math.exp(-8 * dt)
+        effectiveCamDistRef.current += (clearDist - effectiveCamDistRef.current) * distAlpha
+
+        const desiredX = originX + dirX * effectiveCamDistRef.current
+        const desiredZ = originZ + dirZ * effectiveCamDistRef.current
+        const minCamGround = Math.max(0.5, getWalkableHeight(desiredX, desiredZ) + 0.85)
+        const desiredY = Math.max(minCamGround, originY + dirY * effectiveCamDistRef.current)
 
         tmpVecA.current.set(desiredX, desiredY, desiredZ)
-        tmpVecB.current.set(posRef.current.x, posRef.current.y + 1.45, posRef.current.z)
-        camera.position.lerp(tmpVecA.current, Math.min(1, dt * 10))
-        lookTargetRef.current.lerp(tmpVecB.current, Math.min(1, dt * 12))
+        tmpVecB.current.set(originX, camTargetYRef.current + 1.45, originZ)
+        camera.position.lerp(tmpVecA.current, 1 - Math.exp(-11 * dt))
+        lookTargetRef.current.lerp(tmpVecB.current, 1 - Math.exp(-14 * dt))
         camera.lookAt(lookTargetRef.current)
       }
     }

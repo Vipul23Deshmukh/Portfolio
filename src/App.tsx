@@ -2,6 +2,8 @@ import { Canvas } from '@react-three/fiber'
 import { useCallback, useEffect, useState } from 'react'
 import { audioManager } from './audio/AudioManager.ts'
 import { AudioControls } from './components/AudioControls.tsx'
+import { ArcheryHud } from './components/ArcheryHud.tsx'
+import { type ArcheryHudState, INITIAL_ARCHERY_HUD } from './components/archeryTypes.ts'
 import { IslandNav } from './components/IslandNav.tsx'
 import {
   type LandmarkId,
@@ -40,6 +42,10 @@ function App() {
   const [activeLandmark, setActiveLandmark] = useState<LandmarkId | null>(null)
   const [activeNpc, setActiveNpc] = useState<NpcId | null>(null)
   const [isClosingPanel, setIsClosingPanel] = useState(false)
+  const [nearbyArchery, setNearbyArchery] = useState(false)
+  const [isArcheryActive, setIsArcheryActive] = useState(false)
+  const [archeryRestartSeq, setArcheryRestartSeq] = useState(0)
+  const [archeryHud, setArcheryHud] = useState<ArcheryHudState>(INITIAL_ARCHERY_HUD)
 
   // Guided Tour state
   const [tourPhase, setTourPhase] = useState<TourPhase>('idle')
@@ -73,14 +79,35 @@ function App() {
     setActiveLandmark(id)
   }, [])
 
-  const handleOpenNpc = useCallback((id: NpcId) => {
-    setActiveLandmark(null)
-    setIsClosingPanel(false)
-    setActiveNpc(id)
-  }, [])
+  const handleOpenNpc = useCallback(
+    (id: NpcId) => {
+      if (activeNpc || activeLandmark || isClosingPanel || tourPhase !== 'idle') return
+      setActiveLandmark(null)
+      setIsClosingPanel(false)
+      setActiveNpc(id)
+    },
+    [activeNpc, activeLandmark, isClosingPanel, tourPhase],
+  )
 
   const handleCloseNpc = useCallback(() => {
     setActiveNpc(null)
+  }, [])
+
+  const handleStartArchery = useCallback(() => {
+    if (activeNpc || activeLandmark || isClosingPanel || tourPhase !== 'idle') return
+    setCameraMode('third-person')
+    setIsArcheryActive(true)
+  }, [activeNpc, activeLandmark, isClosingPanel, tourPhase])
+
+  const handleExitArchery = useCallback(() => {
+    setIsArcheryActive(false)
+    if (document.pointerLockElement) {
+      document.exitPointerLock()
+    }
+  }, [])
+
+  const handleRestartArchery = useCallback(() => {
+    setArcheryRestartSeq((s) => s + 1)
   }, [])
 
   const handleCloseLandmark = useCallback(() => {
@@ -201,6 +228,12 @@ function App() {
         }
         return
       }
+      if (isArcheryActive) {
+        if (e.code === 'Escape') {
+          handleExitArchery()
+        }
+        return
+      }
       if (e.code.startsWith('Digit')) {
         const idx = Number(e.code.replace('Digit', '')) - 1
         if (idx >= 0 && idx < SHORTCUT_LANDMARKS.length) {
@@ -215,8 +248,10 @@ function App() {
     tourPhase,
     activeLandmark,
     activeNpc,
+    isArcheryActive,
     handleCloseLandmark,
     handleCloseNpc,
+    handleExitArchery,
     handleExitTour,
     handleSkipOpening,
     handleTravelToLandmark,
@@ -264,12 +299,17 @@ function App() {
           <Experience
             cameraMode={cameraMode}
             onCameraModeChange={setCameraMode}
-            isInteractionOpen={Boolean(activeLandmark || activeNpc)}
+            isInteractionOpen={Boolean(activeLandmark || activeNpc || isArcheryActive)}
             onNearbyLandmarkChange={setNearbyLandmark}
             onInteract={handleOpenLandmark}
             nearbyNpc={nearbyNpc}
             onNearbyNpcChange={setNearbyNpc}
             onInteractNpc={handleOpenNpc}
+            isArcheryActive={isArcheryActive}
+            archeryRestartSeq={archeryRestartSeq}
+            onArcheryHudChange={setArcheryHud}
+            onNearbyArcheryChange={setNearbyArchery}
+            onStartArchery={handleStartArchery}
             travelRequest={travelRequest}
             tourState={{ phase: tourPhase, chapterId: currentChapterId, isPaused: tourPaused }}
             openingPhase={openingPhase}
@@ -289,7 +329,7 @@ function App() {
 
       {!isAssetPreview && openingPhase === 'done' && <AudioControls />}
 
-      {!isAssetPreview && openingPhase === 'done' && tourPhase === 'idle' && (
+      {!isAssetPreview && openingPhase === 'done' && tourPhase === 'idle' && !isArcheryActive && (
         <IslandNav
           selectedLandmark={highlightedLandmark}
           cameraMode={cameraMode}
@@ -325,24 +365,63 @@ function App() {
         nearbyNpcInfo &&
         !activeInfo &&
         !activeNpcInfo && (
-          <div className="pointer-events-none absolute bottom-16 left-1/2 -translate-x-1/2 px-4">
+          <div className="pointer-events-none absolute bottom-16 left-1/2 w-full max-w-[calc(100vw-2rem)] -translate-x-1/2 px-2 sm:w-auto sm:px-4">
             <button
               type="button"
               onClick={() => handleOpenNpc(nearbyNpcInfo.id)}
-              className="pointer-events-auto flex items-center gap-2 rounded-full border border-[#eab664]/50 bg-[#140e24]/85 px-4 py-2 text-xs text-[#f6ede3] shadow-lg backdrop-blur-md transition hover:bg-[#23183d] sm:text-sm"
+              className="pointer-events-auto mx-auto flex items-center justify-center gap-2 rounded-full border border-[#eab664]/55 bg-[#140e24]/88 px-4 py-2 text-xs text-[#f6ede3] shadow-[0_8px_28px_rgba(6,3,16,0.65)] backdrop-blur-md transition hover:border-[#eab664] hover:bg-[#23183d] sm:text-sm"
             >
-              <span className="rounded bg-[#eab664] px-1.5 py-0.5 text-xs font-bold text-[#140e24]">
+              <span className="shrink-0 rounded bg-[#eab664] px-1.5 py-0.5 text-xs font-bold text-[#140e24]">
                 E
               </span>
-              <span className="whitespace-nowrap">
+              <span className="truncate">
                 Press E to talk ·{' '}
                 <strong className="font-semibold text-[#ffe0a3]">
-                  {nearbyNpcInfo.name} ({nearbyNpcInfo.districtName})
+                  {nearbyNpcInfo.name}
+                </strong>{' '}
+                <span className="hidden text-[#d4c7e3] sm:inline">
+                  ({nearbyNpcInfo.role})
+                </span>
+              </span>
+            </button>
+          </div>
+        )}
+
+      {!isAssetPreview &&
+        openingPhase === 'done' &&
+        tourPhase === 'idle' &&
+        !nearbyInfo &&
+        !nearbyNpcInfo &&
+        nearbyArchery &&
+        !activeInfo &&
+        !activeNpcInfo &&
+        !isArcheryActive && (
+          <div className="pointer-events-none absolute bottom-16 left-1/2 w-full max-w-[calc(100vw-2rem)] -translate-x-1/2 px-2 sm:w-auto sm:px-4">
+            <button
+              type="button"
+              onClick={handleStartArchery}
+              className="pointer-events-auto mx-auto flex items-center justify-center gap-2 rounded-full border border-[#eab664]/55 bg-[#140e24]/88 px-4 py-2 text-xs text-[#f6ede3] shadow-[0_8px_28px_rgba(6,3,16,0.65)] backdrop-blur-md transition hover:border-[#eab664] hover:bg-[#23183d] sm:text-sm"
+            >
+              <span className="shrink-0 rounded bg-[#eab664] px-1.5 py-0.5 text-xs font-bold text-[#140e24]">
+                E
+              </span>
+              <span className="truncate">
+                Press E to play ·{' '}
+                <strong className="font-semibold text-[#ffe0a3]">
+                  Seaside Archery Challenge
                 </strong>
               </span>
             </button>
           </div>
         )}
+
+      {!isAssetPreview && isArcheryActive && (
+        <ArcheryHud
+          hud={archeryHud}
+          onRestart={handleRestartArchery}
+          onExit={handleExitArchery}
+        />
+      )}
 
       {!isAssetPreview && activeInfo && (
         <LandmarkPanel
@@ -381,7 +460,7 @@ function App() {
         />
       )}
 
-      {!isAssetPreview && openingPhase === 'done' && tourPhase === 'idle' && (
+      {!isAssetPreview && openingPhase === 'done' && tourPhase === 'idle' && !isArcheryActive && (
         <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-full border border-white/15 bg-[#1a1230]/75 px-3.5 py-1.5 text-xs text-[#f6eadf] backdrop-blur-md">
           <span>Click Scene Mouse-Look · WASD Move · Wheel Zoom · Shift Sprint · Space Jump</span>
           <button

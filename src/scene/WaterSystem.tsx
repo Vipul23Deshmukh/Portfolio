@@ -223,11 +223,11 @@ export function WaterSystem() {
             // Analytical wave ripples for sunset & sky specular reflections
             float waveA = sin(vWorldPos.x * 0.38 + uTime * 1.15) * cos(vWorldPos.z * 0.34 - uTime * 0.85);
             float waveB = sin(vWorldPos.x * 0.72 - uTime * 0.95 + vWorldPos.z * 0.55);
-            float skyRefl = smoothstep(0.1, 0.85, waveA * 0.5 + 0.5) * 0.16;
+            float skyRefl = smoothstep(0.1, 0.85, waveA * 0.5 + 0.5) * 0.2;
             base = mix(base, uSkyReflectColor, skyRefl * (1.0 - vShore * 0.4));
 
             float sunGlint = pow(max(0.0, waveA * 0.6 + waveB * 0.4), 3.0);
-            float sunMask = smoothstep(34.0, -28.0, vWorldPos.x) * 0.36;
+            float sunMask = smoothstep(34.0, -28.0, vWorldPos.x) * 0.42;
             base = mix(base, uSunsetColor, sunGlint * sunMask);
 
             // Animated shoreline foam bands hugging the island coast
