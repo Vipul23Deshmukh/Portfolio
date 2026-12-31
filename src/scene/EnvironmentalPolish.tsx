@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import type { WorldLightingState } from '../config/dayNightConfig.ts'
 import {
   BRIDGE_CROSSINGS,
   getTerrainHeight,
@@ -32,16 +33,6 @@ function PathStoneLantern({
         <cylinderGeometry args={[0.13, 0.16, 0.82, 6]} />
         <meshStandardMaterial color="#5d5670" roughness={0.9} />
       </mesh>
-      {/* Warm glowing firebox */}
-      <mesh position={[0, 1.2, 0]}>
-        <boxGeometry args={[0.36, 0.36, 0.36]} />
-        <meshStandardMaterial
-          color="#ffe6a8"
-          emissive="#ffb43b"
-          emissiveIntensity={2.8}
-          roughness={0.22}
-        />
-      </mesh>
       {/* Pagoda cap */}
       <mesh position={[0, 1.52, 0]}>
         <coneGeometry args={[0.45, 0.36, 6]} />
@@ -51,12 +42,19 @@ function PathStoneLantern({
   )
 }
 
-export function EnvironmentalPolish() {
+export function EnvironmentalPolish({
+  worldStateRef,
+}: {
+  worldStateRef?: React.RefObject<WorldLightingState>
+}) {
   const fireflyRef = useRef<THREE.InstancedMesh>(null)
+  const fireflyMatRef = useRef<THREE.MeshBasicMaterial>(null)
   const sprayRef = useRef<THREE.InstancedMesh>(null)
   const moteRef = useRef<THREE.InstancedMesh>(null)
   const lanternHaloRef = useRef<THREE.InstancedMesh>(null)
   const lanternHaloMatRef = useRef<THREE.MeshBasicMaterial>(null)
+  const lanternBoxRef = useRef<THREE.InstancedMesh>(null)
+  const lanternBoxMatRef = useRef<THREE.MeshStandardMaterial>(null)
 
   // Curated stone lanterns along bridges, staircases, and paths
   const lanternCoords = useMemo<Array<[number, number, number]>>(() => {
@@ -210,8 +208,12 @@ export function EnvironmentalPolish() {
       dummy.scale.setScalar(1.12)
       dummy.updateMatrix()
       lanternHaloRef.current!.setMatrixAt(i, dummy.matrix)
+      lanternBoxRef.current?.setMatrixAt(i, dummy.matrix)
     })
     lanternHaloRef.current.instanceMatrix.needsUpdate = true
+    if (lanternBoxRef.current) {
+      lanternBoxRef.current.instanceMatrix.needsUpdate = true
+    }
   }, [lanternCoords, dummy])
 
   useEffect(() => {
@@ -278,8 +280,17 @@ export function EnvironmentalPolish() {
       moteRef.current.instanceMatrix.needsUpdate = true
     }
 
+    const lanternFactor = worldStateRef?.current?.lanternFactor ?? 0.85
+
     if (lanternHaloMatRef.current) {
-      lanternHaloMatRef.current.opacity = 0.29 + Math.sin(t * 1.6) * 0.05
+      lanternHaloMatRef.current.opacity =
+        lanternFactor * (0.29 + Math.sin(t * 1.6) * 0.05)
+    }
+    if (lanternBoxMatRef.current) {
+      lanternBoxMatRef.current.emissiveIntensity = 0.25 + lanternFactor * 2.65
+    }
+    if (fireflyMatRef.current) {
+      fireflyMatRef.current.opacity = 0.25 + lanternFactor * 0.72
     }
   })
 
@@ -289,6 +300,18 @@ export function EnvironmentalPolish() {
       {lanternCoords.map((pos, idx) => (
         <PathStoneLantern key={idx} position={pos} />
       ))}
+
+      {/* Instanced lantern fireboxes driven by day/night lanternFactor */}
+      <instancedMesh ref={lanternBoxRef} args={[undefined, undefined, lanternCoords.length]}>
+        <boxGeometry args={[0.37, 0.37, 0.37]} />
+        <meshStandardMaterial
+          ref={lanternBoxMatRef}
+          color="#ffe6a8"
+          emissive="#ffb43b"
+          emissiveIntensity={2.6}
+          roughness={0.22}
+        />
+      </instancedMesh>
 
       {/* Instanced soft warm lantern halos */}
       <instancedMesh ref={lanternHaloRef} args={[undefined, undefined, lanternCoords.length]}>
@@ -307,6 +330,7 @@ export function EnvironmentalPolish() {
       <instancedMesh ref={fireflyRef} args={[undefined, undefined, fireflies.length]}>
         <sphereGeometry args={[1, 6, 6]} />
         <meshBasicMaterial
+          ref={fireflyMatRef}
           transparent
           opacity={0.9}
           blending={THREE.AdditiveBlending}

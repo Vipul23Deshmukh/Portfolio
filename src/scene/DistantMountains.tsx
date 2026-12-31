@@ -1,132 +1,158 @@
-import { useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import type { WorldLightingState } from '../config/dayNightConfig.ts'
 import { fbm, smoothstep } from './terrainMath.ts'
 
-interface RidgeArcSpec {
-  zOffset: number
-  width: number
-  depth: number
+interface MountainRingSpec {
+  innerRadius: number
+  outerRadius: number
   maxHeight: number
   seed: number
+  angleOffset: number
   valleyColor: string
   crestColor: string
-  emissive: string
-  emissiveIntensity: number
+  baseEmissiveIntensity: number
 }
 
-function createAlpineRidgeGeometry(spec: RidgeArcSpec): THREE.BufferGeometry {
-  const segX = 110
-  const segZ = 18
-  const geo = new THREE.PlaneGeometry(spec.width, spec.depth, segX, segZ)
-  geo.rotateX(-Math.PI / 2)
+function createMountainRingGeometry(spec: MountainRingSpec): THREE.BufferGeometry {
+  const segTheta = 160
+  const segR = 14
+  const vertCount = (segTheta + 1) * (segR + 1)
+  const positions = new Float32Array(vertCount * 3)
+  const colors = new Float32Array(vertCount * 3)
+  const indices: number[] = []
 
-  const pos = geo.attributes.position as THREE.BufferAttribute
-  const colors = new Float32Array(pos.count * 3)
   const cValley = new THREE.Color(spec.valleyColor)
   const cCrest = new THREE.Color(spec.crestColor)
   const temp = new THREE.Color()
 
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i)
-    const z = pos.getZ(i)
-    const nx = x / (spec.width * 0.5) // -1..1
-    const nz = z / (spec.depth * 0.5) // -1..1
+  for (let i = 0; i <= segTheta; i++) {
+    const theta = (i / segTheta) * Math.PI * 2 + spec.angleOffset
+    const cosT = Math.cos(theta)
+    const sinT = Math.sin(theta)
 
-    // Cross-ridge profile: rises smoothly from front & back bases to a central alpine spine
-    const spineProfile = Math.exp(-nz * nz * 3.4)
-    const edgeFade = 1 - Math.pow(Math.abs(nx), 2.8)
+    for (let j = 0; j <= segR; j++) {
+      const v = j / segR // 0..1 across ring depth
+      const nr = (v - 0.5) * 2 // -1..1
+      const r = spec.innerRadius + (spec.outerRadius - spec.innerRadius) * v
 
-    // Multi-frequency organic alpine ridgeline with natural saddles & valleys
-    const macro = Math.sin(nx * 5.2 + spec.seed) * 0.5 + 0.5
-    const ridgeNoise = Math.abs(fbm(x * 0.024 + spec.seed, z * 0.03 + spec.seed, 4))
-    const spur = Math.max(0, fbm(x * 0.045 - spec.seed, z * 0.045, 3)) * 0.45
-    const saddleMask = smoothstep(0.18, 0.85, macro * 0.55 + ridgeNoise * 0.75)
+      // Cross-ring spine: rises smoothly from inner/outer base to alpine crest
+      const spineProfile = Math.exp(-nr * nr * 3.1)
 
-    const h =
-      (ridgeNoise * 0.75 + spur + macro * 0.25) *
-      spec.maxHeight *
-      spineProfile *
-      Math.max(0.05, edgeFade) *
-      saddleMask
+      // Seamless periodic noise using unit-circle coordinates
+      const nx = cosT * 2.4 + spec.seed
+      const nz = sinT * 2.4 + spec.seed
+      const macro = Math.sin(theta * 5.0 + spec.seed) * 0.5 + 0.5
+      const ridgeNoise = Math.abs(fbm(nx + nr * 0.35, nz + nr * 0.35, 4))
+      const spur = Math.max(0, fbm(cosT * 4.6 - spec.seed, sinT * 4.6 + spec.seed, 3)) * 0.48
+      const saddleMask = smoothstep(0.14, 0.86, macro * 0.5 + ridgeNoise * 0.78)
 
-    // Gentle forward curve on flanks to cradle the horizon
-    const arcZ = z + Math.pow(Math.abs(nx), 1.8) * 18
-    pos.setXYZ(i, x, h - 4.5, arcZ)
+      const h =
+        (ridgeNoise * 0.76 + spur + macro * 0.24) *
+        spec.maxHeight *
+        spineProfile *
+        saddleMask
 
-    const normH = Math.min(1, h / (spec.maxHeight * 0.85))
-    temp.copy(cValley).lerp(cCrest, smoothstep(0.15, 0.92, normH))
-    colors[i * 3] = temp.r
-    colors[i * 3 + 1] = temp.g
-    colors[i * 3 + 2] = temp.b
+      const idx = i * (segR + 1) + j
+      positions[idx * 3] = cosT * r
+      positions[idx * 3 + 1] = h - 4.5
+      positions[idx * 3 + 2] = sinT * r
+
+      const normH = Math.min(1, h / (spec.maxHeight * 0.82))
+      temp.copy(cValley).lerp(cCrest, smoothstep(0.12, 0.92, normH))
+      colors[idx * 3] = temp.r
+      colors[idx * 3 + 1] = temp.g
+      colors[idx * 3 + 2] = temp.b
+    }
   }
 
+  for (let i = 0; i < segTheta; i++) {
+    for (let j = 0; j < segR; j++) {
+      const a = i * (segR + 1) + j
+      const b = (i + 1) * (segR + 1) + j
+      const c = a + 1
+      const d = b + 1
+      indices.push(a, b, c)
+      indices.push(c, b, d)
+    }
+  }
+
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  geo.setIndex(indices)
   geo.computeVertexNormals()
   return geo
 }
 
-const RIDGE_ARCS: RidgeArcSpec[] = [
-  // Layer 0: Mid-distant flanking & rear ridge
+const MOUNTAIN_RINGS: MountainRingSpec[] = [
   {
-    zOffset: -124,
-    width: 280,
-    depth: 46,
-    maxHeight: 34,
+    innerRadius: 120,
+    outerRadius: 164,
+    maxHeight: 33,
     seed: 1.7,
-    valleyColor: '#2d2247',
-    crestColor: '#69518c',
-    emissive: '#281c40',
-    emissiveIntensity: 0.2,
+    angleOffset: 0.0,
+    valleyColor: '#2d254d',
+    crestColor: '#6d5794',
+    baseEmissiveIntensity: 0.22,
   },
-  // Layer 1: Twilight purple alpine range
   {
-    zOffset: -158,
-    width: 335,
-    depth: 52,
-    maxHeight: 45,
+    innerRadius: 156,
+    outerRadius: 206,
+    maxHeight: 46,
     seed: 4.3,
-    valleyColor: '#48376b',
-    crestColor: '#9174b3',
-    emissive: '#3e2b61',
-    emissiveIntensity: 0.25,
+    angleOffset: 0.42,
+    valleyColor: '#483b73',
+    crestColor: '#967bb8',
+    baseEmissiveIntensity: 0.28,
   },
-  // Layer 2: Lighter misty lavender distant range
   {
-    zOffset: -196,
-    width: 395,
-    depth: 60,
-    maxHeight: 58,
-    seed: 7.9,
-    valleyColor: '#6f5994',
-    crestColor: '#c29fcd',
-    emissive: '#644a85',
-    emissiveIntensity: 0.32,
-  },
-  // Layer 3: Pale rose-lavender far horizon silhouette
-  {
-    zOffset: -236,
-    width: 450,
-    depth: 68,
-    maxHeight: 72,
-    seed: 11.4,
-    valleyColor: '#947bb3',
-    crestColor: '#e0badb',
-    emissive: '#896ba3',
-    emissiveIntensity: 0.38,
+    innerRadius: 194,
+    outerRadius: 252,
+    maxHeight: 62,
+    seed: 8.1,
+    angleOffset: 0.85,
+    valleyColor: '#6f5f9c',
+    crestColor: '#c9a6d4',
+    baseEmissiveIntensity: 0.34,
   },
 ]
 
-export function DistantMountains() {
-  const geometries = useMemo(() => RIDGE_ARCS.map((arc) => createAlpineRidgeGeometry(arc)), [])
+export function DistantMountains({
+  worldStateRef,
+}: {
+  worldStateRef?: React.RefObject<WorldLightingState>
+}) {
+  const geometries = useMemo(
+    () => MOUNTAIN_RINGS.map((ring) => createMountainRingGeometry(ring)),
+    [],
+  )
+  const matRefs = useRef<Array<THREE.MeshStandardMaterial | null>>([])
+
+  useFrame(() => {
+    const ws = worldStateRef?.current
+    if (!ws) return
+    for (let i = 0; i < MOUNTAIN_RINGS.length; i++) {
+      const mat = matRefs.current[i]
+      if (!mat) continue
+      const depthMix = 0.35 + i * 0.22
+      mat.emissive.copy(ws.fogColor).lerp(ws.skyUpper, depthMix)
+      mat.emissiveIntensity = MOUNTAIN_RINGS[i].baseEmissiveIntensity * (0.45 + ws.hemiIntensity * 0.55)
+    }
+  })
 
   return (
     <group>
-      {RIDGE_ARCS.map((arc, idx) => (
-        <mesh key={idx} geometry={geometries[idx]} position={[0, 0, arc.zOffset]} receiveShadow>
+      {MOUNTAIN_RINGS.map((ring, idx) => (
+        <mesh key={idx} geometry={geometries[idx]}>
           <meshStandardMaterial
+            ref={(el) => {
+              matRefs.current[idx] = el
+            }}
             vertexColors
-            emissive={arc.emissive}
-            emissiveIntensity={arc.emissiveIntensity}
+            emissive="#4a3870"
+            emissiveIntensity={ring.baseEmissiveIntensity}
             roughness={0.94}
             metalness={0.03}
           />

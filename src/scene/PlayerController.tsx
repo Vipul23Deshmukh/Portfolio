@@ -4,6 +4,13 @@ import * as THREE from 'three'
 import type { LandmarkId, TourPhase } from '../components/landmarks.ts'
 import { type NpcId, NPCS } from '../components/npcs.ts'
 import { ARCHERY_RANGE_ORIGIN } from '../components/archeryTypes.ts'
+import { ARENA_ORIGIN, ARENA_PATH_END, ARENA_PATH_START } from '../components/arenaTypes.ts'
+import {
+  SUMMIT_OVERLOOK_ORIGIN,
+  SUMMIT_PATH_END,
+  SUMMIT_PATH_START,
+} from '../components/sunsetTypes.ts'
+import { SCENIC_DISCOVERIES, type ScenicDiscovery } from '../config/discoveryConfig.ts'
 import { PlayerAvatar } from './PlayerAvatar.tsx'
 import {
   BRIDGE_CROSSINGS,
@@ -34,6 +41,14 @@ interface PlayerControllerProps {
   isArcheryActive?: boolean
   onNearbyArcheryChange?: (nearby: boolean) => void
   onStartArchery?: () => void
+  isArenaActive?: boolean
+  onNearbyArenaChange?: (nearby: boolean) => void
+  onStartArena?: () => void
+  isSunsetActive?: boolean
+  onNearbySunsetChange?: (nearby: boolean) => void
+  onStartSunset?: () => void
+  isPhotoMode?: boolean
+  onNearbyDiscoveryChange?: (discovery: ScenicDiscovery | null) => void
   travelRequest: TravelRequest | null
   tourState: { phase: TourPhase; chapterId: LandmarkId; isPaused: boolean }
   openingPhase: OpeningPhase
@@ -112,12 +127,49 @@ function isOnHarborPier(x: number, z: number): { onPier: boolean; y: number } {
   return { onPier: false, y: 0 }
 }
 
+function isOnWarriorArenaOrPath(x: number, z: number): { onArena: boolean; y: number } {
+  if (Math.hypot(x - ARENA_ORIGIN.x, z - ARENA_ORIGIN.z) <= ARENA_ORIGIN.radius - 0.65) {
+    return { onArena: true, y: ARENA_ORIGIN.y + 0.14 }
+  }
+  const vx = ARENA_PATH_END.x - ARENA_PATH_START.x
+  const vz = ARENA_PATH_END.z - ARENA_PATH_START.z
+  const lenSq = vx * vx + vz * vz
+  const t = lenSq > 0 ? Math.max(0, Math.min(1, ((x - ARENA_PATH_START.x) * vx + (z - ARENA_PATH_START.z) * vz) / lenSq)) : 0
+  const px = ARENA_PATH_START.x + vx * t
+  const pz = ARENA_PATH_START.z + vz * t
+  if (Math.hypot(x - px, z - pz) <= 1.85) {
+    const startY = getTerrainHeight(ARENA_PATH_START.x, ARENA_PATH_START.z) + 0.12
+    const endY = ARENA_ORIGIN.y + 0.14
+    return { onArena: true, y: startY * (1 - t) + endY * t }
+  }
+  return { onArena: false, y: 0 }
+}
+
+function isOnSummitOverlookOrPath(x: number, z: number): { onOverlook: boolean; y: number } {
+  if (Math.hypot(x - SUMMIT_OVERLOOK_ORIGIN.x, z - SUMMIT_OVERLOOK_ORIGIN.z) <= SUMMIT_OVERLOOK_ORIGIN.radius - 0.35) {
+    return { onOverlook: true, y: SUMMIT_OVERLOOK_ORIGIN.y + 0.14 }
+  }
+  if (Math.abs(x - SUMMIT_PATH_START.x) <= 1.4 && z <= SUMMIT_PATH_START.z && z >= SUMMIT_PATH_END.z) {
+    const t = (SUMMIT_PATH_START.z - z) / (SUMMIT_PATH_START.z - SUMMIT_PATH_END.z)
+    const startY = getTerrainHeight(SUMMIT_PATH_START.x, SUMMIT_PATH_START.z) + 0.12
+    const endY = SUMMIT_OVERLOOK_ORIGIN.y + 0.14
+    return { onOverlook: true, y: startY * (1 - t) + endY * t }
+  }
+  return { onOverlook: false, y: 0 }
+}
+
 function getWalkableHeight(x: number, z: number): number {
   const bridge = isOnBridge(x, z)
   if (bridge.onBridge) return bridge.y
 
   const pier = isOnHarborPier(x, z)
   if (pier.onPier) return pier.y
+
+  const arena = isOnWarriorArenaOrPath(x, z)
+  if (arena.onArena) return arena.y
+
+  const overlook = isOnSummitOverlookOrPath(x, z)
+  if (overlook.onOverlook) return overlook.y
 
   for (const p of TEMPLE_PLATFORMS) {
     const dx = (x - p.x) / p.rx
@@ -144,6 +196,8 @@ function isOnPlatform(x: number, z: number): boolean {
 function canStandAt(x: number, z: number, currentY?: number): boolean {
   if (isOnBridge(x, z).onBridge) return true
   if (isOnHarborPier(x, z).onPier) return true
+  if (isOnWarriorArenaOrPath(x, z).onArena) return true
+  if (isOnSummitOverlookOrPath(x, z).onOverlook) return true
   if (Math.abs(x) > 96 || Math.abs(z) > 80) return false
 
   const h = getTerrainHeight(x, z)
@@ -285,6 +339,14 @@ export function PlayerController({
   isArcheryActive = false,
   onNearbyArcheryChange,
   onStartArchery,
+  isArenaActive = false,
+  onNearbyArenaChange,
+  onStartArena,
+  isSunsetActive = false,
+  onNearbySunsetChange,
+  onStartSunset,
+  isPhotoMode = false,
+  onNearbyDiscoveryChange,
   travelRequest,
   tourState,
   openingPhase,
@@ -326,6 +388,12 @@ export function PlayerController({
   const nearbyRef = useRef<LandmarkId | null>(null)
   const nearbyNpcRef = useRef<NpcId | null>(null)
   const nearbyArcheryRef = useRef(false)
+  const nearbyArenaRef = useRef(false)
+  const nearbySunsetRef = useRef(false)
+  const nearbyDiscoveryRef = useRef<string | null>(null)
+  const photoYawRef = useRef(0)
+  const photoPitchRef = useRef(-0.15)
+  const photoPosRef = useRef(new THREE.Vector3(0, 14, 22))
   const [animState, setAnimState] = useState({
     isMoving: false,
     isSprinting: false,
@@ -351,6 +419,14 @@ export function PlayerController({
       }
     }
   }, [isInteractionOpen, tourState.phase, openingPhase, gl.domElement])
+
+  useEffect(() => {
+    if (isPhotoMode) {
+      photoPosRef.current.copy(camera.position)
+      photoYawRef.current = camYawRef.current
+      photoPitchRef.current = -camPitchRef.current * 0.5
+    }
+  }, [isPhotoMode, camera])
 
   useEffect(() => {
     if (!travelRequest) return
@@ -395,10 +471,24 @@ export function PlayerController({
           onStartArchery?.()
           return
         }
+        if (nearbyArenaRef.current) {
+          onStartArena?.()
+          return
+        }
+        if (nearbySunsetRef.current) {
+          onStartSunset?.()
+          return
+        }
       }
-      if (isInteractionOpen || tourState.phase !== 'idle' || openingPhase !== 'done') return
+      if (
+        (isInteractionOpen && !isPhotoMode) ||
+        tourState.phase !== 'idle' ||
+        openingPhase !== 'done'
+      ) {
+        return
+      }
 
-      if (e.code === 'KeyV') {
+      if (!isPhotoMode && e.code === 'KeyV') {
         if (cameraMode === 'third-person' && document.pointerLockElement === gl.domElement) {
           document.exitPointerLock()
         }
@@ -423,6 +513,11 @@ export function PlayerController({
 
     const dom = gl.domElement
     const applyLookDelta = (dx: number, dy: number) => {
+      if (isPhotoMode) {
+        photoYawRef.current -= dx * 0.0038
+        photoPitchRef.current = Math.max(-1.25, Math.min(1.25, photoPitchRef.current - dy * 0.0034))
+        return
+      }
       targetCamYawRef.current -= dx * 0.0042
       targetCamPitchRef.current = Math.max(
         -0.12,
@@ -431,11 +526,18 @@ export function PlayerController({
     }
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0 || isInteractionOpen || tourState.phase !== 'idle' || openingPhase !== 'done') return
+      if (
+        e.button !== 0 ||
+        (!isPhotoMode && isInteractionOpen) ||
+        tourState.phase !== 'idle' ||
+        openingPhase !== 'done'
+      ) {
+        return
+      }
       isDraggingRef.current = true
       lastPointerRef.current = { x: e.clientX, y: e.clientY }
 
-      if (cameraMode === 'aerial') {
+      if (!isPhotoMode && cameraMode === 'aerial') {
         onCameraModeChange('third-person')
       }
       if (document.pointerLockElement !== dom && dom.requestPointerLock) {
@@ -451,7 +553,9 @@ export function PlayerController({
     }
 
     const onMouseMove = (e: MouseEvent) => {
-      if (isInteractionOpen || tourState.phase !== 'idle' || openingPhase !== 'done') return
+      if ((!isPhotoMode && isInteractionOpen) || tourState.phase !== 'idle' || openingPhase !== 'done') {
+        return
+      }
       if (document.pointerLockElement === dom) {
         applyLookDelta(e.movementX, e.movementY)
       } else if (isDraggingRef.current) {
@@ -467,7 +571,20 @@ export function PlayerController({
     }
 
     const onWheel = (e: WheelEvent) => {
-      if (isInteractionOpen || tourState.phase !== 'idle' || openingPhase !== 'done') return
+      if ((!isPhotoMode && isInteractionOpen) || tourState.phase !== 'idle' || openingPhase !== 'done') {
+        return
+      }
+      if (isPhotoMode) {
+        const cosP = Math.cos(photoPitchRef.current)
+        const step = -e.deltaY * 0.015
+        photoPosRef.current.x += -Math.sin(photoYawRef.current) * cosP * step
+        photoPosRef.current.y = Math.max(
+          1.2,
+          Math.min(72, photoPosRef.current.y + Math.sin(photoPitchRef.current) * step),
+        )
+        photoPosRef.current.z += -Math.cos(photoYawRef.current) * cosP * step
+        return
+      }
       if (cameraMode !== 'third-person') return
       targetCamDistRef.current = Math.max(
         4.0,
@@ -494,10 +611,13 @@ export function PlayerController({
     cameraMode,
     gl.domElement,
     isInteractionOpen,
+    isPhotoMode,
     onCameraModeChange,
     onInteract,
     onInteractNpc,
     onStartArchery,
+    onStartArena,
+    onStartSunset,
     openingPhase,
     tourState.phase,
   ])
@@ -592,6 +712,13 @@ export function PlayerController({
           ARCHERY_RANGE_ORIGIN.z,
         )
         avatarGroupRef.current.rotation.y = 0
+      } else if (isSunsetActive) {
+        avatarGroupRef.current.position.set(
+          SUMMIT_OVERLOOK_ORIGIN.x,
+          SUMMIT_OVERLOOK_ORIGIN.y + 0.14,
+          SUMMIT_OVERLOOK_ORIGIN.z - 1.4,
+        )
+        avatarGroupRef.current.rotation.y = Math.PI
       } else {
         avatarGroupRef.current.position.copy(posRef.current)
         avatarGroupRef.current.rotation.y = rotYRef.current
@@ -618,6 +745,39 @@ export function PlayerController({
     if (nearArchery !== nearbyArcheryRef.current) {
       nearbyArcheryRef.current = nearArchery
       onNearbyArcheryChange?.(nearArchery)
+    }
+
+    const nearArena =
+      Math.hypot(
+        posRef.current.x - ARENA_ORIGIN.x,
+        posRef.current.z - ARENA_ORIGIN.z,
+      ) <= 8.5
+    if (nearArena !== nearbyArenaRef.current) {
+      nearbyArenaRef.current = nearArena
+      onNearbyArenaChange?.(nearArena)
+    }
+
+    const nearSunset =
+      Math.hypot(
+        posRef.current.x - SUMMIT_OVERLOOK_ORIGIN.x,
+        posRef.current.z - SUMMIT_OVERLOOK_ORIGIN.z,
+      ) <= 4.3
+    if (nearSunset !== nearbySunsetRef.current) {
+      nearbySunsetRef.current = nearSunset
+      onNearbySunsetChange?.(nearSunset)
+    }
+
+    let foundDiscovery: ScenicDiscovery | null = null
+    for (const d of SCENIC_DISCOVERIES) {
+      if (Math.hypot(posRef.current.x - d.x, posRef.current.z - d.z) <= 3.8) {
+        foundDiscovery = d
+        break
+      }
+    }
+    const foundId = foundDiscovery?.id ?? null
+    if (foundId !== nearbyDiscoveryRef.current) {
+      nearbyDiscoveryRef.current = foundId
+      onNearbyDiscoveryChange?.(foundDiscovery)
     }
 
     const animMoving = isMoving || Math.hypot(velXRef.current, velZRef.current) > 0.35
@@ -671,7 +831,35 @@ export function PlayerController({
       camera.position.lerp(tmpTourPos.current, Math.min(1, dt * 2.4))
       lookTargetRef.current.lerp(tmpTourLook.current, Math.min(1, dt * 2.8))
       camera.lookAt(lookTargetRef.current)
-    } else if (!isArcheryActive) {
+    } else if (isPhotoMode) {
+      const cosP = Math.cos(photoPitchRef.current)
+      const fwdX = -Math.sin(photoYawRef.current) * cosP
+      const fwdY = Math.sin(photoPitchRef.current)
+      const fwdZ = -Math.cos(photoYawRef.current) * cosP
+      const rightX = Math.cos(photoYawRef.current)
+      const rightZ = -Math.sin(photoYawRef.current)
+
+      const fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)
+      const right = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)
+      const up = (keys.Space || keys.KeyE ? 1 : 0) - (keys.KeyQ || keys.KeyC ? 1 : 0)
+      const speed = keys.ShiftLeft || keys.ShiftRight ? 22.0 : 10.5
+
+      photoPosRef.current.x += (fwdX * fwd + rightX * right) * speed * dt
+      photoPosRef.current.y = Math.max(
+        1.2,
+        Math.min(72, photoPosRef.current.y + (fwdY * fwd + up) * speed * dt),
+      )
+      photoPosRef.current.z += (fwdZ * fwd + rightZ * right) * speed * dt
+
+      camera.position.lerp(photoPosRef.current, 1 - Math.exp(-14 * dt))
+      tmpVecB.current.set(
+        photoPosRef.current.x + fwdX * 12,
+        photoPosRef.current.y + fwdY * 12,
+        photoPosRef.current.z + fwdZ * 12,
+      )
+      lookTargetRef.current.lerp(tmpVecB.current, 1 - Math.exp(-16 * dt))
+      camera.lookAt(lookTargetRef.current)
+    } else if (!isArcheryActive && !isArenaActive && !isSunsetActive) {
       const lookSmooth = 1 - Math.exp(-24 * dt)
       camYawRef.current += (targetCamYawRef.current - camYawRef.current) * lookSmooth
       camPitchRef.current += (targetCamPitchRef.current - camPitchRef.current) * lookSmooth
@@ -724,7 +912,7 @@ export function PlayerController({
   })
 
   return (
-    <group ref={avatarGroupRef}>
+    <group ref={avatarGroupRef} visible={!isArenaActive}>
       <PlayerAvatar
         position={[0, 0, 0]}
         rotationY={0}

@@ -4,6 +4,12 @@ import { audioManager } from './audio/AudioManager.ts'
 import { AudioControls } from './components/AudioControls.tsx'
 import { ArcheryHud } from './components/ArcheryHud.tsx'
 import { type ArcheryHudState, INITIAL_ARCHERY_HUD } from './components/archeryTypes.ts'
+import { ArenaHud } from './components/ArenaHud.tsx'
+import { type ArenaHudState, INITIAL_ARENA_HUD } from './components/arenaTypes.ts'
+import { SummitSunsetHud } from './components/SummitSunsetHud.tsx'
+import { INITIAL_SUNSET_HUD, type SunsetHudState } from './components/sunsetTypes.ts'
+import { WorldClockHud } from './components/WorldClockHud.tsx'
+import { DEFAULT_DAY_DURATION_SECONDS, formatInGameTime, INITIAL_WORLD_HOUR } from './config/dayNightConfig.ts'
 import { IslandNav } from './components/IslandNav.tsx'
 import {
   type LandmarkId,
@@ -16,11 +22,14 @@ import { NpcDialoguePanel } from './components/NpcDialoguePanel.tsx'
 import { NpcStoryModal } from './components/NpcStoryModal.tsx'
 import { type NpcId, NPCS } from './components/npcs.ts'
 import { NPC_STORIES } from './components/npcStories.ts'
+import { PhotoModeHud } from './components/PhotoModeHud.tsx'
 import { RecruiterQuickView } from './components/RecruiterQuickView.tsx'
 import { TourOverlay } from './components/TourOverlay.tsx'
 import { WelcomeOverlay } from './components/WelcomeOverlay.tsx'
+import { WEATHER_SEQUENCE, type WeatherKind } from './config/weatherConfig.ts'
 import { AssetPreview } from './scene/AssetPreview.tsx'
 import { Experience } from './scene/Experience.tsx'
+import type { ScenicDiscovery } from './config/discoveryConfig.ts'
 import type { CameraMode, OpeningPhase, TravelRequest } from './scene/PlayerController.tsx'
 
 const isAssetPreview =
@@ -46,6 +55,21 @@ function App() {
   const [isArcheryActive, setIsArcheryActive] = useState(false)
   const [archeryRestartSeq, setArcheryRestartSeq] = useState(0)
   const [archeryHud, setArcheryHud] = useState<ArcheryHudState>(INITIAL_ARCHERY_HUD)
+  const [nearbyArena, setNearbyArena] = useState(false)
+  const [isArenaActive, setIsArenaActive] = useState(false)
+  const [arenaRestartSeq, setArenaRestartSeq] = useState(0)
+  const [arenaHud, setArenaHud] = useState<ArenaHudState>(INITIAL_ARENA_HUD)
+  const [nearbySunset, setNearbySunset] = useState(false)
+  const [isSunsetActive, setIsSunsetActive] = useState(false)
+  const [sunsetSkipSeq, setSunsetSkipSeq] = useState(0)
+  const [sunsetReplaySeq, setSunsetReplaySeq] = useState(0)
+  const [sunsetHud, setSunsetHud] = useState<SunsetHudState>(INITIAL_SUNSET_HUD)
+  const [isClockPaused, setIsClockPaused] = useState(false)
+  const [worldTime, setWorldTime] = useState(() => formatInGameTime(INITIAL_WORLD_HOUR))
+  const [weatherIndex, setWeatherIndex] = useState(0)
+  const [isPhotoMode, setIsPhotoMode] = useState(false)
+  const [activeDiscovery, setActiveDiscovery] = useState<ScenicDiscovery | null>(null)
+  const weatherKind: WeatherKind = WEATHER_SEQUENCE[weatherIndex % WEATHER_SEQUENCE.length]
 
   // Guided Tour state
   const [tourPhase, setTourPhase] = useState<TourPhase>('idle')
@@ -110,6 +134,78 @@ function App() {
   const handleRestartArchery = useCallback(() => {
     setArcheryHud({ ...INITIAL_ARCHERY_HUD, phase: 'playing' })
     setArcheryRestartSeq((s) => s + 1)
+  }, [])
+
+  const handleStartArena = useCallback(() => {
+    if (activeNpc || activeLandmark || isClosingPanel || isArcheryActive || tourPhase !== 'idle') {
+      return
+    }
+    setCameraMode('third-person')
+    setArenaHud({ ...INITIAL_ARENA_HUD, phase: 'fighting' })
+    setIsArenaActive(true)
+  }, [activeNpc, activeLandmark, isClosingPanel, isArcheryActive, tourPhase])
+
+  const handleExitArena = useCallback(() => {
+    setIsArenaActive(false)
+    if (document.pointerLockElement) {
+      document.exitPointerLock()
+    }
+  }, [])
+
+  const handleRestartArena = useCallback(() => {
+    setArenaHud({ ...INITIAL_ARENA_HUD, phase: 'fighting' })
+    setArenaRestartSeq((s) => s + 1)
+  }, [])
+
+  const handleStartSunset = useCallback(() => {
+    if (
+      activeNpc ||
+      activeLandmark ||
+      isClosingPanel ||
+      isArcheryActive ||
+      isArenaActive ||
+      tourPhase !== 'idle'
+    ) {
+      return
+    }
+    setCameraMode('third-person')
+    setSunsetHud({ ...INITIAL_SUNSET_HUD, phase: 'sunset' })
+    setIsSunsetActive(true)
+  }, [activeNpc, activeLandmark, isClosingPanel, isArcheryActive, isArenaActive, tourPhase])
+
+  const handleExitSunset = useCallback(() => {
+    setIsSunsetActive(false)
+  }, [])
+
+  const handleSkipSunset = useCallback(() => {
+    setSunsetSkipSeq((s) => s + 1)
+  }, [])
+
+  const handleReplaySunset = useCallback(() => {
+    setSunsetHud({ ...INITIAL_SUNSET_HUD, phase: 'sunset' })
+    setSunsetReplaySeq((s) => s + 1)
+  }, [])
+
+  const handleOpenPhotoMode = useCallback(() => {
+    if (
+      activeNpc ||
+      activeLandmark ||
+      isClosingPanel ||
+      isArcheryActive ||
+      isArenaActive ||
+      isSunsetActive ||
+      tourPhase !== 'idle'
+    ) {
+      return
+    }
+    setIsPhotoMode(true)
+  }, [activeNpc, activeLandmark, isClosingPanel, isArcheryActive, isArenaActive, isSunsetActive, tourPhase])
+
+  const handleExitPhotoMode = useCallback(() => {
+    setIsPhotoMode(false)
+    if (document.pointerLockElement) {
+      document.exitPointerLock()
+    }
   }, [])
 
   const handleCloseLandmark = useCallback(() => {
@@ -236,6 +332,28 @@ function App() {
         }
         return
       }
+      if (isArenaActive) {
+        if (e.code === 'Escape') {
+          handleExitArena()
+        }
+        return
+      }
+      if (isSunsetActive) {
+        if (e.code === 'Escape') {
+          handleExitSunset()
+        }
+        return
+      }
+      if (isPhotoMode) {
+        if (e.code === 'Escape') {
+          handleExitPhotoMode()
+        }
+        return
+      }
+      if (e.code === 'KeyP' && !e.repeat) {
+        handleOpenPhotoMode()
+        return
+      }
       if (e.code.startsWith('Digit')) {
         const idx = Number(e.code.replace('Digit', '')) - 1
         if (idx >= 0 && idx < SHORTCUT_LANDMARKS.length) {
@@ -251,9 +369,16 @@ function App() {
     activeLandmark,
     activeNpc,
     isArcheryActive,
+    isArenaActive,
+    isSunsetActive,
+    isPhotoMode,
     handleCloseLandmark,
     handleCloseNpc,
     handleExitArchery,
+    handleExitArena,
+    handleExitSunset,
+    handleExitPhotoMode,
+    handleOpenPhotoMode,
     handleExitTour,
     handleSkipOpening,
     handleTravelToLandmark,
@@ -301,7 +426,14 @@ function App() {
           <Experience
             cameraMode={cameraMode}
             onCameraModeChange={setCameraMode}
-            isInteractionOpen={Boolean(activeLandmark || activeNpc || isArcheryActive)}
+            isInteractionOpen={Boolean(
+              activeLandmark ||
+                activeNpc ||
+                isArcheryActive ||
+                isArenaActive ||
+                isSunsetActive ||
+                isPhotoMode,
+            )}
             onNearbyLandmarkChange={setNearbyLandmark}
             onInteract={handleOpenLandmark}
             nearbyNpc={nearbyNpc}
@@ -312,6 +444,23 @@ function App() {
             onArcheryHudChange={setArcheryHud}
             onNearbyArcheryChange={setNearbyArchery}
             onStartArchery={handleStartArchery}
+            isArenaActive={isArenaActive}
+            arenaRestartSeq={arenaRestartSeq}
+            onArenaHudChange={setArenaHud}
+            onNearbyArenaChange={setNearbyArena}
+            onStartArena={handleStartArena}
+            isSunsetActive={isSunsetActive}
+            sunsetSkipSeq={sunsetSkipSeq}
+            sunsetReplaySeq={sunsetReplaySeq}
+            onSunsetHudChange={setSunsetHud}
+            onNearbySunsetChange={setNearbySunset}
+            onStartSunset={handleStartSunset}
+            isClockPaused={isClockPaused}
+            dayDurationSeconds={DEFAULT_DAY_DURATION_SECONDS}
+            onWorldTimeChange={setWorldTime}
+            weatherKind={weatherKind}
+            isPhotoMode={isPhotoMode}
+            onNearbyDiscoveryChange={setActiveDiscovery}
             travelRequest={travelRequest}
             tourState={{ phase: tourPhase, chapterId: currentChapterId, isPaused: tourPaused }}
             openingPhase={openingPhase}
@@ -329,10 +478,28 @@ function App() {
         />
       )}
 
-      {!isAssetPreview && openingPhase === 'done' && <AudioControls />}
+      {!isAssetPreview && openingPhase === 'done' && !isPhotoMode && <AudioControls />}
 
-      {!isAssetPreview && openingPhase === 'done' && tourPhase === 'idle' && !isArcheryActive && (
-        <IslandNav
+      {!isAssetPreview && openingPhase === 'done' && !isSunsetActive && !isPhotoMode && (
+        <WorldClockHud
+          timeText={worldTime.timeText}
+          periodLabel={worldTime.periodLabel}
+          isPaused={isClockPaused}
+          onTogglePause={() => setIsClockPaused((p) => !p)}
+          weatherKind={weatherKind}
+          onCycleWeather={() => setWeatherIndex((i) => (i + 1) % WEATHER_SEQUENCE.length)}
+          onOpenPhotoMode={handleOpenPhotoMode}
+        />
+      )}
+
+      {!isAssetPreview &&
+        openingPhase === 'done' &&
+        tourPhase === 'idle' &&
+        !isArcheryActive &&
+        !isArenaActive &&
+        !isSunsetActive &&
+        !isPhotoMode && (
+          <IslandNav
           selectedLandmark={highlightedLandmark}
           cameraMode={cameraMode}
           onSelectLandmark={handleTravelToLandmark}
@@ -397,7 +564,8 @@ function App() {
         nearbyArchery &&
         !activeInfo &&
         !activeNpcInfo &&
-        !isArcheryActive && (
+        !isArcheryActive &&
+        !isArenaActive && (
           <div className="pointer-events-none absolute bottom-16 left-1/2 w-full max-w-[calc(100vw-2rem)] -translate-x-1/2 px-2 sm:w-auto sm:px-4">
             <button
               type="button"
@@ -417,6 +585,69 @@ function App() {
           </div>
         )}
 
+      {!isAssetPreview &&
+        openingPhase === 'done' &&
+        tourPhase === 'idle' &&
+        !nearbyInfo &&
+        !nearbyNpcInfo &&
+        !nearbyArchery &&
+        nearbyArena &&
+        !activeInfo &&
+        !activeNpcInfo &&
+        !isArcheryActive &&
+        !isArenaActive &&
+        !isSunsetActive && (
+          <div className="pointer-events-none absolute bottom-16 left-1/2 w-full max-w-[calc(100vw-2rem)] -translate-x-1/2 px-2 sm:w-auto sm:px-4">
+            <button
+              type="button"
+              onClick={handleStartArena}
+              className="pointer-events-auto mx-auto flex items-center justify-center gap-2 rounded-full border border-[#eab664]/55 bg-[#140e24]/88 px-4 py-2 text-xs text-[#f6ede3] shadow-[0_8px_28px_rgba(6,3,16,0.65)] backdrop-blur-md transition hover:border-[#eab664] hover:bg-[#23183d] sm:text-sm"
+            >
+              <span className="shrink-0 rounded bg-[#eab664] px-1.5 py-0.5 text-xs font-bold text-[#140e24]">
+                E
+              </span>
+              <span className="truncate">
+                Press E to duel ·{' '}
+                <strong className="font-semibold text-[#ffe0a3]">
+                  Warrior Arena
+                </strong>
+              </span>
+            </button>
+          </div>
+        )}
+
+      {!isAssetPreview &&
+        openingPhase === 'done' &&
+        tourPhase === 'idle' &&
+        !nearbyInfo &&
+        !nearbyNpcInfo &&
+        !nearbyArchery &&
+        !nearbyArena &&
+        nearbySunset &&
+        !activeInfo &&
+        !activeNpcInfo &&
+        !isArcheryActive &&
+        !isArenaActive &&
+        !isSunsetActive && (
+          <div className="pointer-events-none absolute bottom-16 left-1/2 w-full max-w-[calc(100vw-2rem)] -translate-x-1/2 px-2 sm:w-auto sm:px-4">
+            <button
+              type="button"
+              onClick={handleStartSunset}
+              className="pointer-events-auto mx-auto flex items-center justify-center gap-2 rounded-full border border-[#eab664]/55 bg-[#140e24]/88 px-4 py-2 text-xs text-[#f6ede3] shadow-[0_8px_28px_rgba(6,3,16,0.65)] backdrop-blur-md transition hover:border-[#eab664] hover:bg-[#23183d] sm:text-sm"
+            >
+              <span className="shrink-0 rounded bg-[#eab664] px-1.5 py-0.5 text-xs font-bold text-[#140e24]">
+                E
+              </span>
+              <span className="truncate">
+                Press E to watch ·{' '}
+                <strong className="font-semibold text-[#ffe0a3]">
+                  Summit Sunset &amp; Fireworks
+                </strong>
+              </span>
+            </button>
+          </div>
+        )}
+
       {!isAssetPreview && isArcheryActive && (
         <ArcheryHud
           hud={archeryHud}
@@ -424,6 +655,39 @@ function App() {
           onExit={handleExitArchery}
         />
       )}
+
+      {!isAssetPreview && isArenaActive && (
+        <ArenaHud hud={arenaHud} onRestart={handleRestartArena} onExit={handleExitArena} />
+      )}
+
+      {!isAssetPreview && isSunsetActive && (
+        <SummitSunsetHud
+          hud={sunsetHud}
+          onSkipToFireworks={handleSkipSunset}
+          onReplay={handleReplaySunset}
+          onExit={handleExitSunset}
+        />
+      )}
+
+      {!isAssetPreview && isPhotoMode && <PhotoModeHud onExit={handleExitPhotoMode} />}
+
+      {!isAssetPreview &&
+        openingPhase === 'done' &&
+        tourPhase === 'idle' &&
+        activeDiscovery &&
+        !isPhotoMode &&
+        !activeInfo &&
+        !activeNpcInfo && (
+          <div className="pointer-events-none fixed top-16 left-1/2 z-20 -translate-x-1/2 px-4">
+            <div className="rounded-2xl border border-[#7ef2e6]/45 bg-[#140e24]/88 px-4 py-2 text-center shadow-lg backdrop-blur-md">
+              <p className="text-[10px] font-semibold tracking-[0.2em] text-[#7ef2e6] uppercase">
+                Scenic Discovery
+              </p>
+              <p className="text-xs font-bold text-[#ffe4ad]">{activeDiscovery.name}</p>
+              <p className="text-[11px] text-[#dfd5ea]">{activeDiscovery.description}</p>
+            </div>
+          </div>
+        )}
 
       {!isAssetPreview && activeInfo && (
         <LandmarkPanel
@@ -462,8 +726,13 @@ function App() {
         />
       )}
 
-      {!isAssetPreview && openingPhase === 'done' && tourPhase === 'idle' && !isArcheryActive && (
-        <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-full border border-white/15 bg-[#1a1230]/75 px-3.5 py-1.5 text-xs text-[#f6eadf] backdrop-blur-md">
+      {!isAssetPreview &&
+        openingPhase === 'done' &&
+        tourPhase === 'idle' &&
+        !isArcheryActive &&
+        !isArenaActive &&
+        !isSunsetActive && (
+          <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-full border border-white/15 bg-[#1a1230]/75 px-3.5 py-1.5 text-xs text-[#f6eadf] backdrop-blur-md">
           <span>Click Scene Mouse-Look · WASD Move · Wheel Zoom · Shift Sprint · Space Jump</span>
           <button
             type="button"
