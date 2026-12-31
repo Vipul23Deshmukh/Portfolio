@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CONTACT_CONFIG, isContactConfigured } from '../config/contactConfig.ts'
 import type { LandmarkInfo } from './landmarks.ts'
+import { PROJECT_CASE_STUDIES } from './projectCaseStudies.ts'
 
 interface LandmarkPanelProps {
   landmark: LandmarkInfo
@@ -10,6 +11,7 @@ interface LandmarkPanelProps {
 
 export function LandmarkPanel({ landmark, isClosing, onClose }: LandmarkPanelProps) {
   const [entered, setEntered] = useState(false)
+  const [expandedProject, setExpandedProject] = useState<string | null>(null)
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setEntered(true))
@@ -146,38 +148,120 @@ export function LandmarkPanel({ landmark, isClosing, onClose }: LandmarkPanelPro
             </div>
           )}
 
-          {/* 4. Featured Projects */}
+          {/* 4. Featured Projects with Interactive Architecture Showcase */}
           {landmark.projects && (
             <div className="grid grid-cols-1 gap-3.5">
-              {landmark.projects.map((project, idx) => (
-                <div
-                  key={idx}
-                  className="group relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] p-4 pl-5 transition hover:border-[#eab664]/45 hover:bg-white/[0.06]"
-                >
-                  <span className="absolute top-3 bottom-3 left-0 w-1 rounded-r bg-[#eab664]/70 transition group-hover:bg-[#eab664]" />
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-base font-semibold tracking-tight text-white">
-                      {project.title}
-                    </h3>
-                    <span className="rounded-full border border-[#eab664]/30 bg-[#eab664]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#f5cf86]">
-                      {project.status}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm leading-relaxed text-[#dfd5ea]">
-                    {project.description}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {project.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-md border border-[#eab664]/20 bg-[#eab664]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#f8dca0]"
-                      >
-                        {tag}
+              {landmark.projects.map((project, idx) => {
+                const study = PROJECT_CASE_STUDIES.find(
+                  (cs) =>
+                    cs.title.toLowerCase().includes(project.title.toLowerCase().split(' ')[0]) ||
+                    project.title.toLowerCase().includes(cs.title.toLowerCase().split(' ')[0]),
+                )
+                const isExpanded = expandedProject === project.title
+                const githubLink =
+                  study?.githubUrl && study.githubUrl.length > 0
+                    ? study.githubUrl
+                    : isContactConfigured(CONTACT_CONFIG.githubUrl)
+                      ? CONTACT_CONFIG.githubUrl
+                      : ''
+                return (
+                  <div
+                    key={idx}
+                    className="group relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] p-4 pl-5 transition hover:border-[#eab664]/45 hover:bg-white/[0.06]"
+                  >
+                    <span className="absolute top-3 bottom-3 left-0 w-1 rounded-r bg-[#eab664]/70 transition group-hover:bg-[#eab664]" />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-base font-semibold tracking-tight text-white">
+                        {project.title}
+                      </h3>
+                      <span className="rounded-full border border-[#eab664]/30 bg-[#eab664]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#f5cf86]">
+                        {project.status}
                       </span>
-                    ))}
+                    </div>
+                    <p className="mt-2 text-sm leading-relaxed text-[#dfd5ea]">
+                      {project.description}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {project.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-md border border-[#eab664]/20 bg-[#eab664]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#f8dca0]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+
+                    {study && (
+                      <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedProject((prev) =>
+                              prev === project.title ? null : project.title,
+                            )
+                          }
+                          className="rounded-lg border border-[#1eaab5]/45 bg-[#1eaab5]/15 px-3 py-1 text-[11px] font-semibold text-[#98f7ef] transition hover:bg-[#1eaab5]/25"
+                        >
+                          {isExpanded ? 'Hide Architecture' : 'Explore Architecture & Features'}
+                        </button>
+                        {githubLink && (
+                          <a
+                            href={githubLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-lg border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-[#f6ede3] transition hover:border-[#eab664]/50 hover:bg-white/15"
+                          >
+                            GitHub Repository ↗
+                          </a>
+                        )}
+                      </div>
+                    )}
+
+                    {study && isExpanded && (
+                      <div className="mt-3 space-y-3 rounded-xl border border-white/10 bg-[#100a1c]/70 p-3.5 text-xs">
+                        <div>
+                          <p className="font-semibold tracking-wider text-[#eab664] uppercase">
+                            Problem Solved
+                          </p>
+                          <p className="mt-1 leading-relaxed text-[#dfd5ea]">
+                            {study.problemSolved}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-semibold tracking-wider text-[#7ef2e6] uppercase">
+                            Architecture Layers
+                          </p>
+                          <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+                            {study.architectureLayers.map((layer) => (
+                              <div
+                                key={layer.layer}
+                                className="rounded-lg border border-white/10 bg-white/[0.03] p-2"
+                              >
+                                <p className="font-semibold text-[#ffe4ad]">{layer.layer}</p>
+                                <p className="mt-0.5 text-[11px] text-[#cfc3dc]">{layer.detail}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <div>
+                          <p className="font-semibold tracking-wider text-[#f2a7bb] uppercase">
+                            Key Features
+                          </p>
+                          <ul className="mt-1 space-y-1 text-[11px] text-[#dfd5ea]">
+                            {study.features.slice(0, 3).map((feat, fIdx) => (
+                              <li key={fIdx} className="flex gap-1.5">
+                                <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#f2a7bb]" />
+                                <span>{feat}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
 

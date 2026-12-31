@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import type { WorldLightingState } from '../config/dayNightConfig.ts'
 import {
   getRiverCenterX,
   getTerrainHeight,
@@ -77,7 +78,11 @@ function createMistShaderMaterial(colorHex: string, opacity: number) {
   })
 }
 
-export function WaterSystem() {
+export function WaterSystem({
+  worldStateRef,
+}: {
+  worldStateRef?: React.RefObject<WorldLightingState>
+}) {
   const oceanRef = useRef<THREE.Mesh>(null)
   const coastalRef = useRef<THREE.Mesh>(null)
   const riverRef = useRef<THREE.Mesh>(null)
@@ -463,6 +468,20 @@ export function WaterSystem() {
       if (mesh && mesh.material instanceof THREE.ShaderMaterial) {
         mesh.material.uniforms.uTime.value = t
       }
+    }
+
+    const ws = worldStateRef?.current
+    if (ws) {
+      coastalOceanMat.uniforms.uDeepColor.value.copy(ws.waterDeep)
+      coastalOceanMat.uniforms.uShallowColor.value.copy(ws.waterShallow)
+      coastalOceanMat.uniforms.uSkyReflectColor.value.copy(ws.waterSkyReflect)
+      coastalOceanMat.uniforms.uSunsetColor.value.copy(ws.waterSunset)
+
+      outerOceanMat.uniforms.uColor.value.copy(ws.waterDeep)
+      outerOceanMat.uniforms.uHighlight.value.copy(ws.waterShallow)
+
+      riverMat.uniforms.uSkyTint.value.copy(ws.waterSkyReflect)
+      riverMat.uniforms.uSunsetGlow.value.copy(ws.waterSunset)
     }
   })
 
